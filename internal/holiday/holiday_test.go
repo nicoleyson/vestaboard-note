@@ -275,3 +275,29 @@ func TestArtStrip_allExactly15Tiles(t *testing.T) {
 		}
 	}
 }
+
+func TestThemeForMatchesWholeWords(t *testing.T) {
+	tests := []struct {
+		name    string
+		keyword string // first keyword of the expected theme, "" for none
+	}{
+		{"Holi", "HOLI"},
+		{"Spring Bank Holiday", ""},
+		{"Mother's Day", "MOTHER"},
+		{"MOTHERS DAY", "MOTHER"},
+		{"Chinese New Year", "LUNAR NEW YEAR"},
+		{"New Year's Day", "NEW YEAR"},
+		{"Eid al-Fitr", "EID"},
+		{"Leiden Relief", ""},
+	}
+	for _, tt := range tests {
+		th, ok := ThemeFor(tt.name)
+		got := ""
+		if ok {
+			got = th.Keywords[0]
+		}
+		if got != tt.keyword {
+			t.Errorf("ThemeFor(%q) = %q, want %q", tt.name, got, tt.keyword)
+		}
+	}
+}

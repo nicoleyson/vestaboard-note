@@ -3,6 +3,9 @@ package pattern
 import (
 	"regexp"
 	"testing"
+	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/holiday"
 
 	"github.com/nicoleyson/vestaboard-note/internal/season"
 )
@@ -89,16 +92,28 @@ func TestThemeForProgress_bandCoverage(t *testing.T) {
 	}
 }
 
-func TestHolidayThemes_allProduceValidOutput(t *testing.T) {
-	for _, ht := range holidayThemes {
-		assertCurrentLines(t, "holidayTheme/"+ht.keyword, renderWithTheme(ht.t))
+func TestHolidayPatterns_coverEveryTheme(t *testing.T) {
+	for kw, styles := range holidayPatterns {
+		th, ok := holiday.ThemeFor(kw)
+		if !ok || th.Keywords[0] != kw {
+			t.Errorf("holidayPatterns key %q is not a holiday theme", kw)
+			continue
+		}
+		assertCurrentLines(t, "holiday/"+kw, renderWithTheme(theme{palette: th.Palette, patterns: styles}))
 	}
 }
 
-func TestCurrent_rowLengths(t *testing.T) {
-	lines, err := Current(t.Context(), 37.7, -122.4)
-	if err != nil {
-		t.Fatalf("Current returned error: %v", err)
+func TestCurrent(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	for _, name := range []string{"", "Christmas Day", "Spring Bank Holiday", "Halloween"} {
+		assertCurrentLines(t, "Current/"+name, Current(now, name))
 	}
-	assertCurrentLines(t, "Current", lines)
+}
+
+func TestCurrent_everyHolidayTheme(t *testing.T) {
+	for _, th := range holiday.Themes() {
+		for _, kw := range th.Keywords {
+			assertCurrentLines(t, "Current/"+kw, Current(time.Now(), kw))
+		}
+	}
 }

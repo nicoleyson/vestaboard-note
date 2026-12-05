@@ -158,7 +158,7 @@ func runDiscogs(ctx context.Context, r request) (display, error) {
 }
 
 func runHoliday(ctx context.Context, r request) (display, error) {
-	lines, trivial, err := holiday.FetchWithOptions(ctx, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
+	lines, trivial, err := holiday.Fetch(ctx, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
 	return display{lines: lines, trivial: trivial}, err
 }
 
@@ -173,8 +173,9 @@ func runPattern(ctx context.Context, r request) (display, error) {
 		if err := needLocation(r.cfg); err != nil {
 			return display{}, fmt.Errorf("pattern current: %w", err)
 		}
-		lines, err := pattern.Current(ctx, r.cfg.Lat, r.cfg.Lon)
-		return display{lines: lines}, err
+		// Without a holiday lookup the pattern falls back to the season.
+		name, _ := holiday.Today(ctx, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
+		return display{lines: pattern.Current(r.now, name)}, nil
 	default:
 		lines, err := pattern.Generate(r.operand)
 		return display{lines: lines}, err

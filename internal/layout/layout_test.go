@@ -224,3 +224,19 @@ func TestRelativeDays(t *testing.T) {
 		}
 	}
 }
+
+func TestStrip(t *testing.T) {
+	if got, want := Strip(Red, Green), strings.Repeat("{63}{66}", 7)+"{63}"; got != want {
+		t.Errorf("Strip = %q, want %q", got, want)
+	}
+	if got, want := ColorRow(Black), strings.Repeat("{70}", Cols); got != want {
+		t.Errorf("ColorRow = %q, want %q", got, want)
+	}
+}
+
+func TestCard(t *testing.T) {
+	got := Card(Red, "a", "b")
+	if got != [Rows]string{ColorRow(Red), Center("A", Cols), Center("B", Cols)} {
+		t.Errorf("got %q", got)
+	}
+}

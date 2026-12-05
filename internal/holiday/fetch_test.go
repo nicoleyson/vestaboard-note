@@ -119,12 +119,24 @@ func TestFetchAtErrors(t *testing.T) {
 	})
 }
 
-func TestTodaysName(t *testing.T) {
+func TestToday(t *testing.T) {
 	fakeAPIs(t, "us", map[int][]nagerHoliday{2026: {{Date: "2026-07-04", Name: "Independence Day"}}})
-	if got := todaysName(t.Context(), day("2026-07-04"), 1, 1); got != "INDEPENDENCE DAY" {
-		t.Errorf("got %q", got)
+	tests := []struct {
+		now  string
+		opts Options
+		want string
+	}{
+		{"2026-07-04", Options{}, "Independence Day"},
+		{"2026-07-05", Options{}, ""},
+		{"2026-10-31", Options{}, "Halloween"},
+		{"2026-02-14", Options{}, "Valentine's Day"},
+		{"2026-03-03", Options{Observances: []Observance{{Name: "Pi Eve", Date: "03-03"}}}, "Pi Eve"},
+		{"2026-07-04", Options{Exclude: []string{"independence"}}, ""},
 	}
-	if got := todaysName(t.Context(), day("2026-07-05"), 1, 1); got != "" {
-		t.Errorf("got %q, want empty", got)
+	for _, tt := range tests {
+		l, err := lookupAt(t.Context(), day(tt.now), 1, 1, tt.opts)
+		if err != nil || l.today != tt.want {
+			t.Errorf("%s: today = %q, %v; want %q", tt.now, l.today, err, tt.want)
+		}
 	}
 }

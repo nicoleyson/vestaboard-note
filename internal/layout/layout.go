@@ -4,8 +4,22 @@ package layout
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
+)
+
+// Codes for the board's color tiles, usable in text as "{N}" (see Tile).
+const (
+	Heart  = 62
+	Red    = 63
+	Orange = 64
+	Yellow = 65
+	Green  = 66
+	Blue   = 67
+	Violet = 68
+	White  = 69
+	Black  = 70
 )
 
 // Board dimensions in tiles.
@@ -96,6 +110,11 @@ func Center(s string, width int) string {
 // Centered returns three rows, each centered across the full board width.
 func Centered(row1, row2, row3 string) [Rows]string {
 	return [Rows]string{Center(row1, Cols), Center(row2, Cols), Center(row3, Cols)}
+}
+
+// Card returns a solid color row above two centered rows of text.
+func Card(color int, row2, row3 string) [Rows]string {
+	return [Rows]string{ColorRow(color), Center(row2, Cols), Center(row3, Cols)}
 }
 
 // RelativeDays describes a day offset from today: TODAY, TOMORROW,
@@ -198,6 +217,19 @@ func StripEmoji(s string) string {
 
 // ColorRow returns a full row of the color tile code.
 func ColorRow(code int) string {
-	tile := fmt.Sprintf("{%d}", code)
-	return strings.Repeat(tile, Cols)
+	return Strip(code)
+}
+
+// Tile returns the "{N}" text for one tile code.
+func Tile(code int) string {
+	return "{" + strconv.Itoa(code) + "}"
+}
+
+// Strip returns a full row that repeats palette from the left edge.
+func Strip(palette ...int) string {
+	var b strings.Builder
+	for c := range Cols {
+		b.WriteString(Tile(palette[c%len(palette)]))
+	}
+	return b.String()
 }

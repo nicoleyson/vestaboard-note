@@ -1,9 +1,7 @@
 package pattern
 
 import (
-	"context"
 	"math/rand"
-	"strings"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/holiday"
@@ -15,67 +13,57 @@ type theme struct {
 	patterns []string
 }
 
-var holidayThemes = []struct {
-	keyword string
-	t       theme
-}{
-	{"LUNAR NEW YEAR", theme{[]int{cRed, cYellow}, []string{"stripes", "checker", "diagonal", "bars"}}},
-	{"CHINESE NEW YEAR", theme{[]int{cRed, cYellow}, []string{"stripes", "checker", "diagonal", "bars"}}},
-	{"NEW YEAR", theme{[]int{cViolet, cYellow, cWhite}, []string{"confetti", "rainbow", "sparkle"}}},
-	{"CHRISTMAS", theme{[]int{cRed, cGreen}, []string{"checker", "stripes", "diagonal", "bars"}}},
-	{"HALLOWEEN", theme{[]int{cOrange, cBlack}, []string{"checker", "diagonal", "stripes"}}},
-	{"VALENTINE", theme{[]int{cRed, cHeart}, []string{"hearts", "stripes", "checker"}}},
-	{"PATRICK", theme{[]int{cGreen, cWhite}, []string{"stripes", "checker", "bars"}}},
-	{"EASTER", theme{[]int{cRed, cGreen, cYellow}, []string{"checker", "confetti", "fade"}}},
-	{"DIWALI", theme{[]int{cYellow, cOrange}, []string{"confetti", "sparkle", "rainbow"}}},
-	{"DEEPAVALI", theme{[]int{cYellow, cOrange}, []string{"confetti", "sparkle", "rainbow"}}},
-	{"HANUKKAH", theme{[]int{cBlue, cWhite}, []string{"stripes", "bars", "fade"}}},
-	{"CHANUKAH", theme{[]int{cBlue, cWhite}, []string{"stripes", "bars", "fade"}}},
-	{"EID", theme{[]int{cGreen, cWhite}, []string{"stripes", "checker", "bars"}}},
-	{"INDEPENDENCE", theme{[]int{cRed, cWhite, cBlue}, []string{"stripes", "bars", "diagonal"}}},
-	{"NATIONAL DAY", theme{[]int{cRed, cWhite, cBlue}, []string{"stripes", "bars", "diagonal"}}},
-	{"THANKSGIVING", theme{[]int{cOrange, cYellow}, []string{"fade", "diagonal", "stripes"}}},
-	{"MEMORIAL", theme{[]int{cRed, cWhite, cBlue}, []string{"stripes", "bars"}}},
-	{"VETERANS", theme{[]int{cRed, cWhite, cBlue}, []string{"stripes", "bars"}}},
-	{"BASTILLE", theme{[]int{cBlue, cWhite, cRed}, []string{"stripes", "bars", "diagonal"}}},
-	{"ANZAC", theme{[]int{cRed, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"REMEMBRANCE", theme{[]int{cRed, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"GUY FAWKES", theme{[]int{cOrange, cBlack}, []string{"checker", "diagonal", "stripes"}}},
-	{"MIDSUMMER", theme{[]int{cYellow, cGreen, cWhite}, []string{"stripes", "fade", "bars"}}},
-	{"MIDSOMMAR", theme{[]int{cYellow, cGreen, cWhite}, []string{"stripes", "fade", "bars"}}},
-	{"HOLI", theme{[]int{cRed, cYellow, cGreen, cBlue, cViolet}, []string{"confetti", "rainbow", "stripes"}}},
-	{"NOWRUZ", theme{[]int{cGreen, cWhite}, []string{"stripes", "fade", "bars"}}},
-	{"VESAK", theme{[]int{cOrange, cWhite}, []string{"stripes", "bars", "fade"}}},
-	{"WESAK", theme{[]int{cOrange, cWhite}, []string{"stripes", "bars", "fade"}}},
-	{"BUDDHA", theme{[]int{cOrange, cWhite}, []string{"stripes", "bars", "fade"}}},
-	{"CARNIVAL", theme{[]int{cViolet, cYellow, cGreen}, []string{"confetti", "rainbow", "diagonal"}}},
-	{"MARDI GRAS", theme{[]int{cViolet, cYellow, cGreen}, []string{"confetti", "rainbow", "diagonal"}}},
-	{"JUNETEENTH", theme{[]int{cRed, cBlack, cGreen}, []string{"stripes", "bars", "checker"}}},
-	{"KWANZAA", theme{[]int{cRed, cBlack, cGreen}, []string{"stripes", "bars", "checker"}}},
-	{"SONGKRAN", theme{[]int{cBlue, cWhite}, []string{"stripes", "checker", "fade"}}},
-	{"CHUSEOK", theme{[]int{cOrange, cYellow}, []string{"fade", "stripes", "bars"}}},
-	{"OKTOBERFEST", theme{[]int{cBlue, cWhite}, []string{"checker", "stripes", "bars"}}},
-	{"RAMADAN", theme{[]int{cGreen, cWhite, cYellow}, []string{"stripes", "fade", "bars"}}},
-	{"DAY OF THE DEAD", theme{[]int{cOrange, cViolet, cYellow}, []string{"confetti", "sparkle", "checker"}}},
-	{"DIA DE", theme{[]int{cOrange, cViolet, cYellow}, []string{"confetti", "sparkle", "checker"}}},
-	{"CHILDREN", theme{[]int{cRed, cYellow, cGreen, cBlue}, []string{"confetti", "rainbow", "stripes"}}},
-	{"ONAM", theme{[]int{cYellow, cGreen, cWhite}, []string{"stripes", "fade", "bars"}}},
-	{"AUSTRALIA", theme{[]int{cGreen, cYellow}, []string{"stripes", "checker", "bars"}}},
-	{"CANADA", theme{[]int{cRed, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"LIBERATION", theme{[]int{cRed, cWhite}, []string{"stripes", "bars"}}},
-	{"FREEDOM", theme{[]int{cRed, cWhite, cBlue}, []string{"stripes", "bars", "diagonal"}}},
-	{"CONSTITUTION", theme{[]int{cBlue, cWhite, cRed}, []string{"stripes", "bars", "diagonal"}}},
-	{"REPUBLIC", theme{[]int{cOrange, cWhite, cGreen}, []string{"stripes", "bars", "diagonal"}}},
-	{"BONFIRE", theme{[]int{cOrange, cRed, cBlack}, []string{"checker", "diagonal", "stripes"}}},
-	{"ARMISTICE", theme{[]int{cRed, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"MARTIN LUTHER", theme{[]int{cBlue, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"PRESIDENTS", theme{[]int{cRed, cWhite, cBlue}, []string{"stripes", "bars", "diagonal"}}},
-	{"LABOR", theme{[]int{cBlue, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"WORKERS", theme{[]int{cBlue, cWhite}, []string{"stripes", "bars", "checker"}}},
-	{"NOCHE BUENA", theme{[]int{cRed, cGreen}, []string{"checker", "stripes", "diagonal"}}},
-	{"NOCHEBUENA", theme{[]int{cRed, cGreen}, []string{"checker", "stripes", "diagonal"}}},
-	{"MOTHER", theme{[]int{cRed, cHeart, cWhite}, []string{"hearts", "stripes", "fade"}}},
-	{"FATHER", theme{[]int{cBlue, cWhite}, []string{"stripes", "bars", "checker"}}},
+var defaultHolidayPatterns = []string{"stripes", "bars", "checker"}
+
+// holidayPatterns lists the pattern styles for each holiday theme, keyed
+// by the theme's first keyword.
+var holidayPatterns = map[string][]string{
+	"CHRISTMAS":       {"checker", "stripes", "diagonal", "bars"},
+	"LUNAR NEW YEAR":  {"stripes", "checker", "diagonal", "bars"},
+	"NEW YEAR":        {"confetti", "rainbow", "sparkle"},
+	"HALLOWEEN":       {"checker", "diagonal", "stripes"},
+	"INDEPENDENCE":    {"stripes", "bars", "diagonal"},
+	"THANKSGIVING":    {"fade", "diagonal", "stripes"},
+	"EASTER":          {"checker", "confetti", "fade"},
+	"VALENTINE":       {"hearts", "stripes", "checker"},
+	"PATRICK":         {"stripes", "checker", "bars"},
+	"DIWALI":          {"confetti", "sparkle", "rainbow"},
+	"HANUKKAH":        {"stripes", "bars", "fade"},
+	"EID":             {"stripes", "checker", "bars"},
+	"LABOR":           {"stripes", "bars", "checker"},
+	"MEMORIAL":        {"stripes", "bars"},
+	"VETERANS":        {"stripes", "bars"},
+	"MARTIN LUTHER":   {"stripes", "bars", "checker"},
+	"PRESIDENTS":      {"stripes", "bars", "diagonal"},
+	"GUY FAWKES":      {"checker", "diagonal", "stripes"},
+	"BASTILLE":        {"stripes", "bars", "diagonal"},
+	"ANZAC":           {"stripes", "bars", "checker"},
+	"REMEMBRANCE":     {"stripes", "bars", "checker"},
+	"ARMISTICE":       {"stripes", "bars", "checker"},
+	"MIDSUMMER":       {"stripes", "fade", "bars"},
+	"HOLI":            {"confetti", "rainbow", "stripes"},
+	"NOWRUZ":          {"stripes", "fade", "bars"},
+	"VESAK":           {"stripes", "bars", "fade"},
+	"CARNIVAL":        {"confetti", "rainbow", "diagonal"},
+	"BONFIRE":         {"checker", "diagonal", "stripes"},
+	"LIBERATION":      {"stripes", "bars"},
+	"FREEDOM":         {"stripes", "bars", "diagonal"},
+	"CONSTITUTION":    {"stripes", "bars", "diagonal"},
+	"REPUBLIC":        {"stripes", "bars", "diagonal"},
+	"MOTHER":          {"hearts", "stripes", "fade"},
+	"FATHER":          {"stripes", "bars", "checker"},
+	"CHILDREN":        {"confetti", "rainbow", "stripes"},
+	"JUNETEENTH":      {"stripes", "bars", "checker"},
+	"KWANZAA":         {"stripes", "bars", "checker"},
+	"ONAM":            {"stripes", "fade", "bars"},
+	"SONGKRAN":        {"stripes", "checker", "fade"},
+	"CHUSEOK":         {"fade", "stripes", "bars"},
+	"OKTOBERFEST":     {"checker", "stripes", "bars"},
+	"RAMADAN":         {"stripes", "fade", "bars"},
+	"DAY OF THE DEAD": {"confetti", "sparkle", "checker"},
+	"NOCHE BUENA":     {"checker", "stripes", "diagonal"},
+	"AUSTRALIA":       {"stripes", "checker", "bars"},
+	"CANADA":          {"stripes", "bars", "checker"},
 }
 
 var seasonThemes = map[season.Season][]theme{
@@ -146,20 +134,19 @@ func renderWithTheme(t theme) [3]string {
 	return g.Lines()
 }
 
-// Current renders a pattern themed for today's holiday at lat/lon, or for
-// the current season.
-func Current(ctx context.Context, lat, lon float64) ([3]string, error) {
-	name := holiday.TodaysName(ctx, lat, lon)
-	if name != "" {
-		for _, ht := range holidayThemes {
-			if strings.Contains(name, ht.keyword) {
-				return renderWithTheme(ht.t), nil
-			}
+// Current renders a pattern themed for holidayName (as returned by
+// holiday.Today), or for the season at now if there is no matching holiday
+// theme.
+func Current(now time.Time, holidayName string) [3]string {
+	if t, ok := holiday.ThemeFor(holidayName); ok {
+		styles, ok := holidayPatterns[t.Keywords[0]]
+		if !ok {
+			styles = defaultHolidayPatterns
 		}
+		return renderWithTheme(theme{palette: t.Palette, patterns: styles})
 	}
-
-	s, progress := season.Current(time.Now())
-	return renderWithTheme(themeForProgress(s, progress)), nil
+	s, progress := season.Current(now)
+	return renderWithTheme(themeForProgress(s, progress))
 }
 
 func stripesP(pal []int) grid {

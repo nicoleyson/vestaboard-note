@@ -55,7 +55,7 @@ type holidayCache struct {
 	fetch  func(ctx context.Context, lat, lon float64, opts holiday.Options) ([3]string, bool, error)
 }
 
-var holidays = &holidayCache{fetch: holiday.FetchWithOptions}
+var holidays = &holidayCache{fetch: holiday.Fetch}
 
 func (h *holidayCache) today(ctx context.Context, cfg config, now time.Time) ([3]string, bool, error) {
 	key := fmt.Sprintf("%s|%v|%v|%v|%v", now.Format(time.DateOnly), cfg.Lat, cfg.Lon, cfg.HolidayObservances, cfg.HolidayExclude)
