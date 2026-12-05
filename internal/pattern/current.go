@@ -92,16 +92,7 @@ var seasonThemes = map[season.Season][]theme{
 
 func themeForProgress(s season.Season, progress float64) theme {
 	themes := seasonThemes[s]
-	var idx int
-	switch {
-	case progress < 0.33:
-		idx = 0
-	case progress < 0.67:
-		idx = 1
-	default:
-		idx = 2
-	}
-	return themes[idx]
+	return themes[min(int(progress*float64(len(themes))), len(themes)-1)]
 }
 
 func renderWithTheme(t theme) [3]string {
@@ -113,9 +104,9 @@ func renderWithTheme(t theme) [3]string {
 }
 
 // Current renders a pattern themed for holidayName (as returned by
-// holiday.Today), or for the season at now if there is no matching holiday
-// theme.
-func Current(now time.Time, holidayName string) [3]string {
+// holiday.Today), or for the season at now and latitude lat if there is no
+// matching holiday theme.
+func Current(now time.Time, lat float64, holidayName string) [3]string {
 	if t, ok := holiday.ThemeFor(holidayName); ok {
 		styles, ok := holidayPatterns[t.Keywords[0]]
 		if !ok {
@@ -123,6 +114,6 @@ func Current(now time.Time, holidayName string) [3]string {
 		}
 		return renderWithTheme(theme{palette: t.Palette, patterns: styles})
 	}
-	s, progress := season.Current(now)
+	s, progress := season.Current(now, lat)
 	return renderWithTheme(themeForProgress(s, progress))
 }

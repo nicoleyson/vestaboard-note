@@ -19,6 +19,9 @@ const (
 	Winter
 )
 
+// String returns the season's name in capitals, such as "SPRING".
+func (s Season) String() string { return seasonData[s].name }
+
 type seasonInfo struct {
 	color int
 	name  string
@@ -54,7 +57,8 @@ func start(year int, s Season) time.Time {
 	return time.Unix(int64((jde-2440587.5)*86400), 0).UTC()
 }
 
-// bounds returns the season at t and when it starts and ends.
+// bounds returns the season at t, north of the equator, and when it starts
+// and ends.
 func bounds(t time.Time) (s Season, from, to time.Time) {
 	year := t.Year()
 	// From last year's winter through this year's winter.
@@ -70,10 +74,21 @@ func bounds(t time.Time) (s Season, from, to time.Time) {
 	return Season((i + 3) % 4), edges[i], edges[i+1]
 }
 
-// Current returns the season at t and how far through it t is, from 0
-// to 1.
-func Current(t time.Time) (Season, float64) {
-	s, from, to := bounds(t)
+// at returns the season at t and latitude lat and when it starts and ends.
+// South of the equator the same equinoxes and solstices start the opposite
+// season: the March equinox begins autumn.
+func at(t time.Time, lat float64) (s Season, from, to time.Time) {
+	s, from, to = bounds(t)
+	if lat < 0 {
+		s = (s + 2) % 4
+	}
+	return s, from, to
+}
+
+// Current returns the season at t and latitude lat, and how far through it t
+// is, from 0 to 1.
+func Current(t time.Time, lat float64) (Season, float64) {
+	s, from, to := at(t, lat)
 	progress := t.Sub(from).Hours() / to.Sub(from).Hours()
 	return s, min(max(progress, 0), 1)
 }
@@ -83,9 +98,10 @@ func progressLabel(s Season, progress float64) string {
 	return fmt.Sprintf("%d%% INTO %s", pct, seasonData[s].name)
 }
 
-// Format renders the season at t, or a last-day card in its final 24 hours.
-func Format(t time.Time) [3]string {
-	s, from, to := bounds(t)
+// Format renders the season at t and latitude lat, or a last-day card in its
+// final 24 hours.
+func Format(t time.Time, lat float64) [3]string {
+	s, from, to := at(t, lat)
 	info := seasonData[s]
 	if to.Sub(t) <= 24*time.Hour {
 		return layout.Card(info.color, "LAST DAY", "OF "+info.name)

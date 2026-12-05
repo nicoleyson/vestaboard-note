@@ -1,175 +1,80 @@
 package season
 
 import (
-	"fmt"
-	"math"
-	"regexp"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
-var placeholderRe = regexp.MustCompile(`\{[0-9]+\}`)
+const (
+	newYork = 40.7
+	sydney  = -33.9
+)
 
-// formatWithProgress renders season s of 2026 at the given fraction through it.
-func formatWithProgress(s Season, progress float64) [3]string {
-	_, from, to := bounds(start(2026, s).Add(time.Hour))
-	return Format(from.Add(time.Duration(float64(to.Sub(from)) * progress)))
+func date(month time.Month, day int) time.Time {
+	return time.Date(2026, month, day, 12, 0, 0, 0, time.UTC)
 }
 
-func TestCurrentSpring(t *testing.T) {
-	d := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
-	s, prog := Current(d)
-	if s != Spring {
-		t.Errorf("Apr 1 should be Spring, got %d", s)
+func TestCurrent(t *testing.T) {
+	tests := []struct {
+		t            time.Time
+		north, south Season
+	}{
+		{date(time.January, 15), Winter, Summer},
+		{date(time.April, 1), Spring, Fall},
+		{date(time.July, 15), Summer, Winter},
+		{date(time.October, 1), Fall, Spring},
+		{date(time.December, 25), Winter, Summer},
 	}
-	if prog < 0 || prog > 1 {
-		t.Errorf("progress out of range: %f", prog)
-	}
-}
-
-func TestCurrentSummer(t *testing.T) {
-	d := time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC)
-	s, _ := Current(d)
-	if s != Summer {
-		t.Errorf("Jul 15 should be Summer, got %d", s)
-	}
-}
-
-func TestCurrentFall(t *testing.T) {
-	d := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
-	s, _ := Current(d)
-	if s != Fall {
-		t.Errorf("Oct 1 should be Fall, got %d", s)
-	}
-}
-
-func TestCurrentWinter(t *testing.T) {
-	d := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
-	s, _ := Current(d)
-	if s != Winter {
-		t.Errorf("Jan 15 should be Winter, got %d", s)
-	}
-}
-
-func TestCurrentWinterDecember(t *testing.T) {
-	d := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
-	s, _ := Current(d)
-	if s != Winter {
-		t.Errorf("Dec 25 should be Winter, got %d", s)
-	}
-}
-
-func TestFormatTileCount(t *testing.T) {
-	dates := []time.Time{
-		time.Date(2026, 3, 25, 0, 0, 0, 0, time.UTC),
-		time.Date(2026, 6, 25, 0, 0, 0, 0, time.UTC),
-		time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC),
-		time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC),
-	}
-	for _, d := range dates {
-		lines := Format(d)
-		boardtest.Check(t, lines)
-	}
-}
-
-func TestProgressLabel_midSeason(t *testing.T) {
-	label := progressLabel(Fall, 0.44)
-	if label != "44% INTO FALL" {
-		t.Errorf("got %q, want %q", label, "44% INTO FALL")
-	}
-}
-
-func TestProgressLabel_allSeasonsLessThan16(t *testing.T) {
-	seasons := []Season{Spring, Summer, Fall, Winter}
-	progs := []float64{0.01, 0.50, 0.98}
-	for _, s := range seasons {
-		for _, p := range progs {
-			label := progressLabel(s, p)
-			if len([]rune(label)) > 15 {
-				t.Errorf("season=%d progress=%.2f label %q is %d runes, want ≤15", s, p, label, len([]rune(label)))
+	for _, tt := range tests {
+		for lat, want := range map[float64]Season{newYork: tt.north, 0: tt.north, sydney: tt.south} {
+			s, progress := Current(tt.t, lat)
+			if s != want {
+				t.Errorf("Current(%s, %v) = %v, want %v", tt.t.Format("Jan 2"), lat, s, want)
 			}
-			if label == "" {
-				t.Errorf("season=%d progress=%.2f returned empty label", s, p)
+			if progress < 0 || progress > 1 {
+				t.Errorf("Current(%s, %v) progress = %v, want 0 to 1", tt.t.Format("Jan 2"), lat, progress)
 			}
 		}
 	}
 }
 
-func TestFormat_lastDay_singleColorBar(t *testing.T) {
-	seasons := []Season{Spring, Summer, Fall, Winter}
-	for _, s := range seasons {
-		lines := formatWithProgress(s, 0.999)
-		if layout.TileCount(lines[2]) != 15 {
-			t.Errorf("season=%d last day row3: got %d tiles, want 15", s, layout.TileCount(lines[2]))
-		}
-		if placeholderRe.FindString(lines[2]) != "" {
-			t.Errorf("season=%d last day row3 should not be a color bar, got %q", s, lines[2])
-		}
-		if !strings.Contains(lines[1], "LAST DAY") {
-			t.Errorf("season=%d last day row2 should contain LAST DAY, got %q", s, lines[1])
-		}
-		if !strings.Contains(lines[2], seasonData[s].name) {
-			t.Errorf("season=%d last day row3 should contain season name, got %q", s, lines[2])
-		}
+func TestFormat(t *testing.T) {
+	bar := func(color int, label string) [3]string {
+		return [3]string{layout.ColorRow(color), layout.Center(label, layout.Cols), layout.ColorRow(color)}
+	}
+	oct1 := date(time.October, 1)
+	if got, want := Format(oct1, newYork), bar(layout.Orange, "9% INTO FALL"); got != want {
+		t.Errorf("Format(Oct 1, New York) = %q, want %q", got, want)
+	}
+	if got, want := Format(oct1, sydney), bar(layout.Green, "9% INTO SPRING"); got != want {
+		t.Errorf("Format(Oct 1, Sydney) = %q, want %q", got, want)
 	}
 }
 
-func TestFormat_normal_twoColorBars(t *testing.T) {
-	lines := formatWithProgress(Fall, 0.44)
-	if placeholderRe.FindString(lines[0]) == "" {
-		t.Errorf("row0 should be a color bar, got %q", lines[0])
+// The last-day card shows for exactly the final 24 hours of a season.
+func TestFormatLastDay(t *testing.T) {
+	_, _, equinox := bounds(date(time.July, 1))
+	tests := []struct {
+		t    time.Time
+		lat  float64
+		want [3]string
+	}{
+		{equinox.Add(-23 * time.Hour), newYork, layout.Card(layout.Yellow, "LAST DAY", "OF SUMMER")},
+		{equinox.Add(-23 * time.Hour), sydney, layout.Card(layout.White, "LAST DAY", "OF WINTER")},
+		{equinox.Add(-time.Minute), newYork, layout.Card(layout.Yellow, "LAST DAY", "OF SUMMER")},
 	}
-	if placeholderRe.FindString(lines[2]) == "" {
-		t.Errorf("row2 should be a color bar in normal mode, got %q", lines[2])
-	}
-}
-
-func TestFormat_row2_centeredAndContainsProgress(t *testing.T) {
-	dates := []time.Time{
-		time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
-		time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC),
-		time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC),
-		time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC),
-	}
-	for _, d := range dates {
-		s, progress := Current(d)
-		pct := min(int(math.Round(progress*100)), 99)
-		lines := Format(d)
-		row2 := lines[1]
-
-		if len([]rune(row2)) != 15 {
-			t.Errorf("%s row2 len=%d want 15: %q", d.Format("Jan 2"), len([]rune(row2)), row2)
-		}
-		wantPct := fmt.Sprintf("%d%%", pct)
-		if !strings.Contains(row2, wantPct) {
-			t.Errorf("%s row2 missing %q: %q", d.Format("Jan 2"), wantPct, row2)
-		}
-		if !strings.Contains(row2, seasonData[s].name) {
-			t.Errorf("%s row2 missing season name %q: %q", d.Format("Jan 2"), seasonData[s].name, row2)
-		}
-		trimmed := strings.TrimSpace(row2)
-		leftPad := strings.Index(row2, trimmed[:1])
-		rightPad := 15 - leftPad - len([]rune(trimmed))
-		if leftPad < rightPad-1 {
-			t.Errorf("%s row2 not centered: leftPad=%d rightPad=%d %q", d.Format("Jan 2"), leftPad, rightPad, row2)
+	for _, tt := range tests {
+		if got := Format(tt.t, tt.lat); got != tt.want {
+			t.Errorf("Format(%v, %v) = %q, want %q", tt.t, tt.lat, got, tt.want)
 		}
 	}
-}
-
-func TestFormatLastDayBoundary(t *testing.T) {
-	_, _, end := bounds(time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC))
-	if got := Format(end.Add(-23 * time.Hour)); !strings.Contains(got[1], "LAST DAY") {
-		t.Errorf("23h before the equinox: row 2 = %q, want LAST DAY", got[1])
+	if got := Format(equinox.Add(-25*time.Hour), newYork); got[1] == layout.Center("LAST DAY", layout.Cols) {
+		t.Error("25 hours before the equinox shows the last-day card")
 	}
-	if got := Format(end.Add(-25 * time.Hour)); strings.Contains(got[1], "LAST DAY") {
-		t.Errorf("25h before the equinox: row 2 = %q, want progress", got[1])
-	}
-	if s, _ := Current(end); s != Fall {
-		t.Errorf("Current(equinox) = %d, want Fall", s)
+	if s, _ := Current(equinox, newYork); s != Fall {
+		t.Errorf("Current(equinox) = %v, want FALL", s)
 	}
 }
 
@@ -177,6 +82,20 @@ func TestBoundsWrapYear(t *testing.T) {
 	jan := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
 	s, from, to := bounds(jan)
 	if s != Winter || from.Year() != 2026 || from.Month() != time.December || to.Month() != time.March {
-		t.Errorf("bounds(%v) = %d %v %v, want Winter from Dec 2026 to Mar 2027", jan, s, from, to)
+		t.Errorf("bounds(%v) = %v %v %v, want WINTER from Dec 2026 to Mar 2027", jan, s, from, to)
+	}
+}
+
+// Every label fits one row, even the longest season at 99%.
+func TestProgressLabelFits(t *testing.T) {
+	for s := Spring; s <= Winter; s++ {
+		for _, p := range []float64{0, 0.5, 0.999, 1} {
+			if label := progressLabel(s, p); len(label) > layout.Cols {
+				t.Errorf("progressLabel(%v, %v) = %q, longer than a row", s, p, label)
+			}
+		}
+	}
+	if got := progressLabel(Fall, 0.44); got != "44% INTO FALL" {
+		t.Errorf("progressLabel(FALL, 0.44) = %q, want 44%% INTO FALL", got)
 	}
 }

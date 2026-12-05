@@ -75,7 +75,7 @@ var boardCommands = []boardCommand{
 	{"uv", "UV index with color scale", "", needLocation, located(uv.Fetch)},
 	{"rain", "Precipitation level and intensity", "", needLocation, locatedTrivial(rain.Fetch)},
 	{"dewpoint", "Dew point and relative humidity", "", needLocation, locatedTrivial(dewpoint.Fetch)},
-	{"season", "Current astronomical season with color", "", nil, static(season.Format)},
+	{"season", "Current astronomical season with color", "", nil, runSeason},
 	{"holiday", "Today's public holiday by location", "", needLocation, runHoliday},
 	{"satellites", "Notable satellites currently overhead", "", needLocation, locatedTrivial(satellites.Fetch)},
 	{"tearoff", "Tear-off calendar showing today's date", "", nil, static(tearoff.Format)},
@@ -173,6 +173,11 @@ func runHoliday(ctx context.Context, r request) (display, error) {
 // patternChoices lists the operands accepted by the pattern subcommand.
 var patternChoices = append([]string{"current", "random"}, pattern.Names...)
 
+// runSeason needs no location: without one it assumes the northern hemisphere.
+func runSeason(_ context.Context, r request) (display, error) {
+	return display{lines: season.Format(r.now, r.cfg.Lat)}, nil
+}
+
 func runPattern(ctx context.Context, r request) (display, error) {
 	switch r.operand {
 	case "", "random":
@@ -183,7 +188,7 @@ func runPattern(ctx context.Context, r request) (display, error) {
 		}
 		// Without a holiday lookup the pattern falls back to the season.
 		name, _ := holiday.Today(ctx, r.now, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
-		return display{lines: pattern.Current(r.now, name)}, nil
+		return display{lines: pattern.Current(r.now, r.cfg.Lat, name)}, nil
 	default:
 		lines, err := pattern.Generate(r.operand)
 		return display{lines: lines}, err

@@ -14,6 +14,7 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
+	"github.com/nicoleyson/vestaboard-note/internal/season"
 )
 
 // apiBase is the Discogs API root. It is a variable so tests can fake it.
@@ -119,7 +120,7 @@ func Fetch(ctx context.Context, now time.Time, username, token string, lat, lon 
 	// Without the weather the pick falls back to clear-sky styles.
 	wmoCode, _ := fetchWMO(ctx, lat, lon)
 
-	s := seasonFor(now)
+	s, _ := season.Current(now, lat)
 	slot := timeSlotFor(now)
 
 	weatherStyles := stylesFor(wmoCode, s)

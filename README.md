@@ -43,7 +43,7 @@ Or use cron if you prefer — see [Scheduling with cron](#scheduling-with-cron) 
 | `clock` | Day, date, and time | — |
 | `calendar` | Next upcoming event from your calendar | `ical_urls` |
 | `moonphase` | Lunar phase name, illumination split across color tiles | — |
-| `season` | Current astronomical season with progress percentage | — |
+| `season` | Current astronomical season with progress percentage; uses `lat` to pick the hemisphere when set | — |
 | `suntime` | Next sunrise or sunset with color row | `lat`, `lon` |
 | `sunscene` | Animated sky scene — sun arc and sky color shift through the day | `lat`, `lon` |
 | `air` | US AQI with color row (green → hazardous) | `lat`, `lon` |

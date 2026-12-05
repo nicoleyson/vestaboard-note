@@ -39,14 +39,14 @@ func TestHolidayPatterns_coverEveryTheme(t *testing.T) {
 func TestCurrent(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
 	for _, name := range []string{"", "Christmas Day", "Spring Bank Holiday", "Halloween"} {
-		boardtest.Check(t, Current(now, name))
+		boardtest.Check(t, Current(now, 40.7, name))
 	}
 }
 
 func TestCurrent_everyHolidayTheme(t *testing.T) {
 	for _, th := range holiday.Themes() {
 		for _, kw := range th.Keywords {
-			boardtest.Check(t, Current(time.Now(), kw))
+			boardtest.Check(t, Current(time.Now(), 40.7, kw))
 		}
 	}
 }

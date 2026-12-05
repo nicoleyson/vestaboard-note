@@ -3,33 +3,9 @@ package discogs
 import (
 	"testing"
 	"time"
-)
 
-func TestSeasonFor(t *testing.T) {
-	tests := []struct {
-		month time.Month
-		want  season
-	}{
-		{time.March, spring},
-		{time.April, spring},
-		{time.May, spring},
-		{time.June, summer},
-		{time.July, summer},
-		{time.August, summer},
-		{time.September, fall},
-		{time.October, fall},
-		{time.November, fall},
-		{time.December, winter},
-		{time.January, winter},
-		{time.February, winter},
-	}
-	for _, tt := range tests {
-		got := seasonFor(time.Date(2024, tt.month, 1, 0, 0, 0, 0, time.UTC))
-		if got != tt.want {
-			t.Errorf("seasonFor(%v) = %d, want %d", tt.month, got, tt.want)
-		}
-	}
-}
+	"github.com/nicoleyson/vestaboard-note/internal/season"
+)
 
 func TestTimeSlotFor(t *testing.T) {
 	tests := []struct {
@@ -104,7 +80,7 @@ func TestConditionBucket(t *testing.T) {
 }
 
 func TestVibeLabelNotEmpty(t *testing.T) {
-	seasons := []season{spring, summer, fall, winter}
+	seasons := []season.Season{season.Spring, season.Summer, season.Fall, season.Winter}
 	slots := []timeSlot{earlyMorning, morning, afternoon, evening, night, lateNight}
 	wmos := []int{0, 2, 45, 55, 73, 81, 95}
 	for _, s := range seasons {
@@ -123,11 +99,11 @@ func TestVibeLabelNotEmpty(t *testing.T) {
 }
 
 func TestVibeLabelLateNightHasSPINSuffix(t *testing.T) {
-	label := vibeLabel(0, spring, lateNight)
+	label := vibeLabel(0, season.Spring, lateNight)
 	if len(label) < 5 || label[len(label)-4:] != "SPIN" {
 		t.Errorf("lateNight label should end in SPIN, got %q", label)
 	}
-	label = vibeLabel(0, summer, night)
+	label = vibeLabel(0, season.Summer, night)
 	if len(label) < 5 || label[len(label)-4:] != "SPIN" {
 		t.Errorf("night label should end in SPIN, got %q", label)
 	}
@@ -148,19 +124,19 @@ func TestTitleMatchesSlot(t *testing.T) {
 func TestVibeLabelBranches(t *testing.T) {
 	tests := []struct {
 		wmo  int
-		s    season
+		s    season.Season
 		slot timeSlot
 		want string
 	}{
-		{0, winter, morning, "WINTER MORNING"},
-		{61, fall, evening, "RAINY EVENING"},
-		{3, spring, afternoon, "CLOUDY MIDDAY"},
-		{45, summer, earlyMorning, "FOGGY " + timeSlotNames[earlyMorning]},
-		{73, winter, afternoon, "SNOWY MIDDAY"},
-		{61, fall, night, "NIGHT SPIN"},
-		{0, summer, lateNight, "LATE NIGHT SPIN"},
-		{95, summer, night, "STORM PICK"},
-		{99, winter, morning, "STORM PICK"},
+		{0, season.Winter, morning, "WINTER MORNING"},
+		{61, season.Fall, evening, "RAINY EVENING"},
+		{3, season.Spring, afternoon, "CLOUDY MIDDAY"},
+		{45, season.Summer, earlyMorning, "FOGGY " + timeSlotNames[earlyMorning]},
+		{73, season.Winter, afternoon, "SNOWY MIDDAY"},
+		{61, season.Fall, night, "NIGHT SPIN"},
+		{0, season.Summer, lateNight, "LATE NIGHT SPIN"},
+		{95, season.Summer, night, "STORM PICK"},
+		{99, season.Winter, morning, "STORM PICK"},
 	}
 	for _, tt := range tests {
 		if got := vibeLabel(tt.wmo, tt.s, tt.slot); got != tt.want {

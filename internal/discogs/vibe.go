@@ -3,29 +3,9 @@ package discogs
 import (
 	"strings"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/season"
 )
-
-type season int
-
-const (
-	spring season = iota
-	summer
-	fall
-	winter
-)
-
-func seasonFor(t time.Time) season {
-	switch t.Month() {
-	case time.March, time.April, time.May:
-		return spring
-	case time.June, time.July, time.August:
-		return summer
-	case time.September, time.October, time.November:
-		return fall
-	default:
-		return winter
-	}
-}
 
 type timeSlot int
 
@@ -93,8 +73,6 @@ func titleMatchesSlot(title string, slot timeSlot) bool {
 	return false
 }
 
-var seasonNames = [...]string{spring: "SPRING", summer: "SUMMER", fall: "FALL", winter: "WINTER"}
-
 // conditionWords describe the sky in a label; clear skies use the season.
 var conditionWords = map[string]string{
 	"cloudy": "CLOUDY",
@@ -105,7 +83,7 @@ var conditionWords = map[string]string{
 
 // vibeLabel names the pick, such as "RAINY EVENING" or "WINTER MORNING".
 // Storms override everything and nights ignore the weather.
-func vibeLabel(wmoCode int, s season, slot timeSlot) string {
+func vibeLabel(wmoCode int, s season.Season, slot timeSlot) string {
 	cond := conditionBucket(wmoCode)
 	slotName := timeSlotNames[slot]
 	switch {
@@ -114,7 +92,7 @@ func vibeLabel(wmoCode int, s season, slot timeSlot) string {
 	case slot == night || slot == lateNight:
 		return slotName + " SPIN"
 	case cond == "clear":
-		return seasonNames[s] + " " + slotName
+		return s.String() + " " + slotName
 	default:
 		return conditionWords[cond] + " " + slotName
 	}
@@ -149,46 +127,46 @@ func conditionBucket(wmoCode int) string {
 	}
 }
 
-var vibeStyles = map[string]map[season][]string{
+var vibeStyles = map[string]map[season.Season][]string{
 	"clear": {
-		spring: {"Indie Pop", "Folk", "Pop", "Psychedelic Rock", "Soft Rock"},
-		summer: {"Funk", "Soul", "Reggae", "Latin", "Disco", "Afrobeat", "R&B"},
-		fall:   {"Folk", "Country", "Singer/Songwriter", "Americana", "Blues"},
-		winter: {"Classical", "Jazz", "Chamber Jazz", "Neo-Classical", "Piano"},
+		season.Spring: {"Indie Pop", "Folk", "Pop", "Psychedelic Rock", "Soft Rock"},
+		season.Summer: {"Funk", "Soul", "Reggae", "Latin", "Disco", "Afrobeat", "R&B"},
+		season.Fall:   {"Folk", "Country", "Singer/Songwriter", "Americana", "Blues"},
+		season.Winter: {"Classical", "Jazz", "Chamber Jazz", "Neo-Classical", "Piano"},
 	},
 	"cloudy": {
-		spring: {"Indie Rock", "Dream Pop", "Shoegaze", "Alternative Rock"},
-		summer: {"Indie Rock", "Alternative Rock", "Lo-Fi", "Dream Pop"},
-		fall:   {"Post Bop", "Chamber Jazz", "Slowcore", "Indie Folk", "Blues"},
-		winter: {"Ambient", "Post Bop", "Contemporary Jazz", "Modern Classical"},
+		season.Spring: {"Indie Rock", "Dream Pop", "Shoegaze", "Alternative Rock"},
+		season.Summer: {"Indie Rock", "Alternative Rock", "Lo-Fi", "Dream Pop"},
+		season.Fall:   {"Post Bop", "Chamber Jazz", "Slowcore", "Indie Folk", "Blues"},
+		season.Winter: {"Ambient", "Post Bop", "Contemporary Jazz", "Modern Classical"},
 	},
 	"rain": {
-		spring: {"Jazz", "Bossa Nova", "Blues", "Ambient", "Soul"},
-		summer: {"Jazz", "Bossa Nova", "Blues", "Ambient", "Soul"},
-		fall:   {"Jazz", "Blues", "Bossa Nova", "Ambient", "Post Bop"},
-		winter: {"Jazz", "Blues", "Ambient", "Classical", "Bossa Nova"},
+		season.Spring: {"Jazz", "Bossa Nova", "Blues", "Ambient", "Soul"},
+		season.Summer: {"Jazz", "Bossa Nova", "Blues", "Ambient", "Soul"},
+		season.Fall:   {"Jazz", "Blues", "Bossa Nova", "Ambient", "Post Bop"},
+		season.Winter: {"Jazz", "Blues", "Ambient", "Classical", "Bossa Nova"},
 	},
 	"fog": {
-		spring: {"Ambient", "Post-Rock", "Shoegaze", "Dream Pop"},
-		summer: {"Ambient", "Post-Rock", "Shoegaze", "Dream Pop"},
-		fall:   {"Ambient", "Post-Rock", "Drone", "Dark Jazz"},
-		winter: {"Ambient", "Drone", "Modern Classical", "Dark Jazz"},
+		season.Spring: {"Ambient", "Post-Rock", "Shoegaze", "Dream Pop"},
+		season.Summer: {"Ambient", "Post-Rock", "Shoegaze", "Dream Pop"},
+		season.Fall:   {"Ambient", "Post-Rock", "Drone", "Dark Jazz"},
+		season.Winter: {"Ambient", "Drone", "Modern Classical", "Dark Jazz"},
 	},
 	"snow": {
-		spring: {"Classical", "Folk", "Ambient", "Piano"},
-		summer: {"Classical", "Folk", "Ambient", "Piano"},
-		fall:   {"Classical", "Ambient", "Folk", "Piano", "Modern Classical"},
-		winter: {"Classical", "Ambient", "Piano", "Modern Classical", "Neo-Classical"},
+		season.Spring: {"Classical", "Folk", "Ambient", "Piano"},
+		season.Summer: {"Classical", "Folk", "Ambient", "Piano"},
+		season.Fall:   {"Classical", "Ambient", "Folk", "Piano", "Modern Classical"},
+		season.Winter: {"Classical", "Ambient", "Piano", "Modern Classical", "Neo-Classical"},
 	},
 	"storm": {
-		spring: {"Blues", "Rock", "Electronic", "Noise Rock"},
-		summer: {"Blues", "Rock", "Electronic", "Noise Rock"},
-		fall:   {"Blues", "Heavy Metal", "Hard Rock", "Electronic"},
-		winter: {"Blues", "Heavy Metal", "Hard Rock", "Electronic", "Industrial"},
+		season.Spring: {"Blues", "Rock", "Electronic", "Noise Rock"},
+		season.Summer: {"Blues", "Rock", "Electronic", "Noise Rock"},
+		season.Fall:   {"Blues", "Heavy Metal", "Hard Rock", "Electronic"},
+		season.Winter: {"Blues", "Heavy Metal", "Hard Rock", "Electronic", "Industrial"},
 	},
 }
 
-func stylesFor(wmoCode int, s season) []string {
+func stylesFor(wmoCode int, s season.Season) []string {
 	cond := conditionBucket(wmoCode)
 	if styles, ok := vibeStyles[cond][s]; ok {
 		return styles
