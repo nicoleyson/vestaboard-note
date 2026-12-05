@@ -18,10 +18,10 @@ type apiResponse struct {
 }
 
 // Fetch returns the current UV index for lat/lon.
-func Fetch(lat, lon float64) ([3]string, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=uv_index", apiURL, lat, lon)
 	var data apiResponse
-	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+	if err := httpjson.Get(ctx, url, &data); err != nil {
 		return [3]string{}, fmt.Errorf("open-meteo uv: %w", err)
 	}
 

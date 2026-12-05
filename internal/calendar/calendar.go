@@ -2,6 +2,7 @@
 package calendar
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,7 +19,7 @@ type event struct {
 	summary string
 }
 
-func fetchURL(url string, client *http.Client) ([]event, error) {
+func fetchURL(ctx context.Context, url string, client *http.Client) ([]event, error) {
 	resp, err := client.Get(url)
 	if err != nil {
 		return nil, err
@@ -55,7 +56,7 @@ func fetchURL(url string, client *http.Client) ([]event, error) {
 }
 
 // Fetch returns the next upcoming event across all iCal feeds in urls.
-func Fetch(urls []string) ([3]string, error) {
+func Fetch(ctx context.Context, urls []string) ([3]string, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	seen := map[string]bool{}
 	now := time.Now()
@@ -70,7 +71,7 @@ func Fetch(urls []string) ([3]string, error) {
 	var fetchErrs []error
 	var upcoming []event
 	for _, url := range urls {
-		events, err := fetchURL(url, client)
+		events, err := fetchURL(ctx, url, client)
 		if err != nil {
 			fetchErrs = append(fetchErrs, err)
 			continue

@@ -86,7 +86,7 @@ func TestFetch_success(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestFetch_trivialLow(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	_, trivial, err := Fetch(37.7, -122.4)
+	_, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestFetch_httpError(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	_, _, err := Fetch(37.7, -122.4)
+	_, _, err := Fetch(t.Context(), 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error for HTTP 503")
 	}
@@ -156,7 +156,7 @@ func TestFetch_jsonDecodeError(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	_, _, err := Fetch(37.7, -122.4)
+	_, _, err := Fetch(t.Context(), 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error for malformed JSON response")
 	}

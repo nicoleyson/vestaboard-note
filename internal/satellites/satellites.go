@@ -38,8 +38,8 @@ type overhead struct {
 // Fetch calls api.satlas.app/api/overhead for the given location.
 // Returns lines and trivial=true when nothing interesting is overhead.
 // HTTP errors are treated as trivial so --skip-trivial cron jobs never fail noisily.
-func Fetch(lat, lon float64) ([3]string, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
 	url := fmt.Sprintf(

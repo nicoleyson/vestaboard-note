@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -8,15 +9,15 @@ import (
 )
 
 // runStatus previews every board command without sending anything.
-func runStatus(w io.Writer, cfg config, now time.Time) {
+func runStatus(ctx context.Context, w io.Writer, cfg config, now time.Time) {
 	fmt.Fprintf(w, "vestaboard-note status (build %s)\n", version)
 	fmt.Fprintln(w, strings.Repeat("─", 50))
 	for _, cmd := range boardCommands {
-		if err := cmd.requires(cfg); err != nil {
+		if err := cmd.check(cfg); err != nil {
 			fmt.Fprintf(w, "  %-12s skipped (%v)\n", cmd.name, err)
 			continue
 		}
-		out, err := cmd.run(cfg, "", now)
+		out, err := cmd.run(ctx, request{cfg: cfg, now: now})
 		printLines(w, cmd.name, out.lines, err)
 	}
 }

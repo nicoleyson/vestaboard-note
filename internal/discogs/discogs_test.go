@@ -144,7 +144,7 @@ func TestFetchCollection_singlePage(t *testing.T) {
 	apiBase = srv.URL
 	defer func() { apiBase = old }()
 
-	records, err := fetchCollection("user", "token")
+	records, err := fetchCollection(t.Context(), "user", "token")
 	if err != nil {
 		t.Fatalf("fetchCollection error: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestFetchCollection_httpError_returnsError(t *testing.T) {
 	apiBase = srv.URL
 	defer func() { apiBase = old }()
 
-	_, err := fetchCollection("user", "token")
+	_, err := fetchCollection(t.Context(), "user", "token")
 	if err == nil {
 		t.Error("expected error for HTTP 403")
 	}
@@ -184,7 +184,7 @@ func TestFetchWMO_success(t *testing.T) {
 	wmoURL = srv.URL
 	defer func() { wmoURL = old }()
 
-	code, err := fetchWMO(37.7, -122.4)
+	code, err := fetchWMO(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("fetchWMO error: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestFetchWMO_httpError_returnsError(t *testing.T) {
 	wmoURL = srv.URL
 	defer func() { wmoURL = old }()
 
-	_, err := fetchWMO(37.7, -122.4)
+	_, err := fetchWMO(t.Context(), 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error for HTTP 503")
 	}
@@ -233,7 +233,7 @@ func TestFetch_rowLengths(t *testing.T) {
 	wmoURL = wmoSrv.URL
 	defer func() { wmoURL = oldWMO }()
 
-	lines, err := Fetch("user", "token", 37.7, -122.4)
+	lines, err := Fetch(t.Context(), "user", "token", 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -269,7 +269,7 @@ func TestFetch_emptyCollection_returnsError(t *testing.T) {
 	wmoURL = wmoSrv.URL
 	defer func() { wmoURL = oldWMO }()
 
-	_, err := Fetch("user", "token", 37.7, -122.4)
+	_, err := Fetch(t.Context(), "user", "token", 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error for empty collection")
 	}

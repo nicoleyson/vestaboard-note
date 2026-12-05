@@ -2,6 +2,7 @@
 package sunscene
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -131,9 +132,9 @@ func toLines(g [rows][cols]int) [3]string {
 }
 
 // Fetch renders art for the next sunrise or sunset at lat/lon.
-func Fetch(lat, lon float64) ([3]string, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 	now := time.Now()
-	rise, set, err := sunapi.FetchTimes(lat, lon, now)
+	rise, set, err := sunapi.FetchTimes(ctx, lat, lon, now)
 	if err != nil {
 		return [3]string{}, err
 	}
@@ -147,7 +148,7 @@ func Fetch(lat, lon float64) ([3]string, error) {
 	var nightStart, nextRise time.Time
 	if now.Before(rise) {
 		yesterday := now.AddDate(0, 0, -1)
-		_, nightStart, err = sunapi.FetchTimes(lat, lon, yesterday)
+		_, nightStart, err = sunapi.FetchTimes(ctx, lat, lon, yesterday)
 		if err != nil {
 			// Today's times are known, so degrade to a mid-night scene
 			// rather than failing.
@@ -157,7 +158,7 @@ func Fetch(lat, lon float64) ([3]string, error) {
 	} else {
 		nightStart = set
 		tomorrow := now.AddDate(0, 0, 1)
-		nextRise, _, err = sunapi.FetchTimes(lat, lon, tomorrow)
+		nextRise, _, err = sunapi.FetchTimes(ctx, lat, lon, tomorrow)
 		if err != nil {
 			return renderNight(0.5), nil
 		}

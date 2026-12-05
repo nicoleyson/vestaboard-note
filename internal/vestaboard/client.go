@@ -120,7 +120,7 @@ func encodeLines(lines [rows]string) [rows][cols]int {
 
 // SendLines encodes three rows of text and "{N}" color codes and sends
 // them to the board.
-func (c *Client) SendLines(lines [rows]string) error {
+func (c *Client) SendLines(ctx context.Context, lines [rows]string) error {
 	if wait := minInterval - time.Since(c.lastSent); wait > 0 {
 		return fmt.Errorf("rate limit: wait %v", wait.Round(time.Second))
 	}
@@ -132,7 +132,7 @@ func (c *Client) SendLines(lines [rows]string) error {
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, baseURL+"/", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

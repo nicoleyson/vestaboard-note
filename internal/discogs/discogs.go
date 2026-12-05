@@ -40,13 +40,13 @@ type record struct {
 	styles []string
 }
 
-func fetchCollection(username, token string) ([]record, error) {
+func fetchCollection(ctx context.Context, username, token string) ([]record, error) {
 	client := &http.Client{Timeout: 60 * time.Second}
 	var records []record
 	page := 1
 	for {
 		url := fmt.Sprintf("%s/users/%s/collection/folders/0/releases?per_page=100&page=%d", apiBase, username, page)
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			cancel()
@@ -144,8 +144,8 @@ func weightedPick(records []record, scores []int) record {
 
 // Fetch picks a record from username's collection that suits the current
 // weather at lat/lon and the time of day.
-func Fetch(username, token string, lat, lon float64) ([3]string, error) {
-	wmoCode, err := fetchWMO(lat, lon)
+func Fetch(ctx context.Context, username, token string, lat, lon float64) ([3]string, error) {
+	wmoCode, err := fetchWMO(ctx, lat, lon)
 	if err != nil {
 		wmoCode = 0
 	}
@@ -158,7 +158,7 @@ func Fetch(username, token string, lat, lon float64) ([3]string, error) {
 	timeStyles := timeSlotStyles[slot]
 	label := vibeLabel(wmoCode, s, slot)
 
-	records, err := fetchCollection(username, token)
+	records, err := fetchCollection(ctx, username, token)
 	if err != nil {
 		return [3]string{}, err
 	}
@@ -180,9 +180,9 @@ func Fetch(username, token string, lat, lon float64) ([3]string, error) {
 	}, nil
 }
 
-func fetchWMO(lat, lon float64) (int, error) {
+func fetchWMO(ctx context.Context, lat, lon float64) (int, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=weather_code", wmoURL, lat, lon)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

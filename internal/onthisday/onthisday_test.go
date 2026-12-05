@@ -66,7 +66,7 @@ func TestFetch_success(t *testing.T) {
 	apiURL = srv.URL + "/%d/%d"
 	defer func() { apiURL = old }()
 
-	lines, err := Fetch(time.Now())
+	lines, err := Fetch(t.Context(), time.Now())
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestFetch_emptyEvents(t *testing.T) {
 	apiURL = srv.URL + "/%d/%d"
 	defer func() { apiURL = old }()
 
-	_, err := Fetch(time.Now())
+	_, err := Fetch(t.Context(), time.Now())
 	if err == nil {
 		t.Error("expected error for empty events response")
 	}
@@ -110,7 +110,7 @@ func TestFetch_httpError(t *testing.T) {
 	apiURL = srv.URL + "/%d/%d"
 	defer func() { apiURL = old }()
 
-	_, err := Fetch(time.Now())
+	_, err := Fetch(t.Context(), time.Now())
 	if err == nil {
 		t.Error("expected error for HTTP 404")
 	}
@@ -123,7 +123,7 @@ func TestFetch_live(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	lines, err := Fetch(time.Now())
+	lines, err := Fetch(t.Context(), time.Now())
 	if err != nil {
 		t.Fatalf("Fetch failed: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestFetch_row3IsCentered(t *testing.T) {
 	apiURL = srv.URL + "/%d/%d"
 	defer func() { apiURL = old }()
 
-	lines, err := Fetch(time.Now())
+	lines, err := Fetch(t.Context(), time.Now())
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}

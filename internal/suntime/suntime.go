@@ -2,6 +2,7 @@
 package suntime
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -10,17 +11,17 @@ import (
 )
 
 // Fetch renders the time of the next sunrise or sunset at lat/lon.
-func Fetch(lat, lon float64) ([3]string, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 	now := time.Now()
 
-	rise, set, err := sunapi.FetchTimes(lat, lon, now)
+	rise, set, err := sunapi.FetchTimes(ctx, lat, lon, now)
 	if err != nil {
 		return [3]string{}, err
 	}
 
 	if now.After(set) {
 		tomorrow := now.AddDate(0, 0, 1)
-		rise, set, err = sunapi.FetchTimes(lat, lon, tomorrow)
+		rise, set, err = sunapi.FetchTimes(ctx, lat, lon, tomorrow)
 		if err != nil {
 			return [3]string{}, err
 		}

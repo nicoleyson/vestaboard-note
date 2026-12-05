@@ -24,10 +24,10 @@ type apiResponse struct {
 }
 
 // Fetch returns a historical event that happened on the day of t.
-func Fetch(t time.Time) ([3]string, error) {
+func Fetch(ctx context.Context, t time.Time) ([3]string, error) {
 	url := fmt.Sprintf(apiURL, t.Month(), t.Day())
 	var data apiResponse
-	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+	if err := httpjson.Get(ctx, url, &data); err != nil {
 		return [3]string{}, fmt.Errorf("wikipedia api: %w", err)
 	}
 	if len(data.Events) == 0 {

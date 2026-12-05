@@ -1,6 +1,7 @@
 package pattern
 
 import (
+	"context"
 	"math/rand"
 	"strings"
 	"time"
@@ -147,8 +148,8 @@ func renderWithTheme(t theme) [3]string {
 
 // Current renders a pattern themed for today's holiday at lat/lon, or for
 // the current season.
-func Current(lat, lon float64) ([3]string, error) {
-	name := holiday.TodaysName(lat, lon)
+func Current(ctx context.Context, lat, lon float64) ([3]string, error) {
+	name := holiday.TodaysName(ctx, lat, lon)
 	if name != "" {
 		for _, ht := range holidayThemes {
 			if strings.Contains(name, ht.keyword) {

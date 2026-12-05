@@ -111,8 +111,8 @@ func colorForDesc(desc string) int {
 
 // Fetch returns current conditions at the weather station nearest
 // lat/lon.
-func Fetch(lat, lon float64) ([3]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 
 	stationID, err := nearestStation(ctx, lat, lon)

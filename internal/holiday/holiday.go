@@ -46,10 +46,10 @@ type Options struct {
 	Exclude []string
 }
 
-func countryCode(lat, lon float64) (string, error) {
+func countryCode(ctx context.Context, lat, lon float64) (string, error) {
 	url := fmt.Sprintf("%s?lat=%f&lon=%f&format=json&zoom=3", nominatimURL, lat, lon)
 	var resp nominatimResponse
-	if err := httpjson.Get(context.Background(), url, &resp); err != nil {
+	if err := httpjson.Get(ctx, url, &resp); err != nil {
 		return "", fmt.Errorf("reverse geocode: %w", err)
 	}
 	code := strings.ToUpper(resp.Address.CountryCode)
@@ -59,10 +59,10 @@ func countryCode(lat, lon float64) (string, error) {
 	return code, nil
 }
 
-func fetchHolidays(code string, year int) ([]nagerHoliday, error) {
+func fetchHolidays(ctx context.Context, code string, year int) ([]nagerHoliday, error) {
 	url := fmt.Sprintf("%s/%d/%s", nagerURL, year, code)
 	var holidays []nagerHoliday
-	if err := httpjson.Get(context.Background(), url, &holidays); err != nil {
+	if err := httpjson.Get(ctx, url, &holidays); err != nil {
 		return nil, fmt.Errorf("fetch holidays: %w", err)
 	}
 	return holidays, nil
@@ -299,16 +299,16 @@ func holidaySign(name string) [3]string {
 
 // TodaysName returns today's public holiday name in upper case, or "" if
 // there is none or the lookup fails.
-func TodaysName(lat, lon float64) string {
-	return todaysName(time.Now(), lat, lon)
+func TodaysName(ctx context.Context, lat, lon float64) string {
+	return todaysName(ctx, time.Now(), lat, lon)
 }
 
-func todaysName(now time.Time, lat, lon float64) string {
-	code, err := countryCode(lat, lon)
+func todaysName(ctx context.Context, now time.Time, lat, lon float64) string {
+	code, err := countryCode(ctx, lat, lon)
 	if err != nil {
 		return ""
 	}
-	holidays, err := fetchHolidays(code, now.Year())
+	holidays, err := fetchHolidays(ctx, code, now.Year())
 	if err != nil {
 		return ""
 	}
@@ -317,11 +317,11 @@ func todaysName(now time.Time, lat, lon float64) string {
 
 // FetchWithOptions returns a holiday sign for today, or a countdown to the
 // next holiday. The bool is true (trivial) when today is not a holiday.
-func FetchWithOptions(lat, lon float64, options Options) ([3]string, bool, error) {
-	return fetchAt(time.Now(), lat, lon, options)
+func FetchWithOptions(ctx context.Context, lat, lon float64, options Options) ([3]string, bool, error) {
+	return fetchAt(ctx, time.Now(), lat, lon, options)
 }
 
-func fetchAt(now time.Time, lat, lon float64, options Options) ([3]string, bool, error) {
+func fetchAt(ctx context.Context, now time.Time, lat, lon float64, options Options) ([3]string, bool, error) {
 	today := now.Format(time.DateOnly)
 	if name := customObservanceToday(now, options.Observances); name != "" && !isExcluded(name, options.Exclude) {
 		return holidaySign(name), false, nil
@@ -330,7 +330,7 @@ func fetchAt(now time.Time, lat, lon float64, options Options) ([3]string, bool,
 		return holidaySign(name), false, nil
 	}
 
-	code, err := countryCode(lat, lon)
+	code, err := countryCode(ctx, lat, lon)
 	if err != nil {
 		return [3]string{}, false, err
 	}
@@ -338,7 +338,7 @@ func fetchAt(now time.Time, lat, lon float64, options Options) ([3]string, bool,
 		return holidaySign(name), false, nil
 	}
 
-	holidays, err := fetchHolidays(code, now.Year())
+	holidays, err := fetchHolidays(ctx, code, now.Year())
 	if err != nil {
 		return [3]string{}, false, err
 	}
@@ -350,7 +350,7 @@ func fetchAt(now time.Time, lat, lon float64, options Options) ([3]string, bool,
 
 	nextName, days := findNext(holidays, today)
 	if nextName == "" {
-		nextYear, err := fetchHolidays(code, now.Year()+1)
+		nextYear, err := fetchHolidays(ctx, code, now.Year()+1)
 		if err == nil {
 			nextYear = filterExcluded(nextYear, options.Exclude)
 			nextName, days = findNext(nextYear, today)

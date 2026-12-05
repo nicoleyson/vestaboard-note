@@ -108,7 +108,7 @@ func TestFetch_stationsError(t *testing.T) {
 	metarStationsURL = stationsSrv.URL
 	defer func() { metarStationsURL = oldStations }()
 
-	_, err := Fetch(45.5, -122.6)
+	_, err := Fetch(t.Context(), 45.5, -122.6)
 	if err == nil {
 		t.Error("expected error when stations API returns 500")
 	}
@@ -145,7 +145,7 @@ func TestFetch_fullSuccess(t *testing.T) {
 		metarURL = oldMetar
 	}()
 
-	lines, err := Fetch(45.5, -122.6)
+	lines, err := Fetch(t.Context(), 45.5, -122.6)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}

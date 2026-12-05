@@ -97,7 +97,7 @@ func TestFetch_clearSkies_rowLengths(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestFetch_withAircraft_rowLengths(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestFetch_withAircraft_row2ContainsCallsign(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, _, err := Fetch(37.7, -122.4)
+	lines, _, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestFetch_rateLimited_rowsNotEmpty(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestFetch_serverError_returnsError(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	_, _, err := Fetch(37.7, -122.4)
+	_, _, err := Fetch(t.Context(), 37.7, -122.4)
 	if err == nil {
 		t.Fatal("expected error for non-200 response")
 	}

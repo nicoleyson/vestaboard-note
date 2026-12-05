@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"io"
@@ -139,7 +140,7 @@ func TestRequirements(t *testing.T) {
 		if !ok {
 			t.Fatalf("unknown command %q", tt.cmd)
 		}
-		if got := cmd.requires(tt.cfg) == nil; got != tt.want {
+		if got := cmd.check(tt.cfg) == nil; got != tt.want {
 			t.Errorf("%s requires(%+v) ok=%v, want %v", tt.cmd, tt.cfg, got, tt.want)
 		}
 	}
@@ -147,9 +148,8 @@ func TestRequirements(t *testing.T) {
 
 func fakeCommand(out display, err error) boardCommand {
 	return boardCommand{
-		name:     "fake",
-		requires: noRequirements,
-		run:      func(config, string, time.Time) (display, error) { return out, err },
+		name: "fake",
+		run:  func(context.Context, request) (display, error) { return out, err },
 	}
 }
 
@@ -157,7 +157,7 @@ func withHolidays(t *testing.T, lines [3]string, trivial bool, err error) *int {
 	t.Helper()
 	calls := new(int)
 	orig := holidays
-	holidays = &holidayCache{fetch: func(float64, float64, holiday.Options) ([3]string, bool, error) {
+	holidays = &holidayCache{fetch: func(context.Context, float64, float64, holiday.Options) ([3]string, bool, error) {
 		*calls++
 		return lines, trivial, err
 	}}
@@ -173,14 +173,14 @@ func TestProduce(t *testing.T) {
 
 	t.Run("passes lines through", func(t *testing.T) {
 		withHolidays(t, sign, true, nil)
-		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
+		lines, overridden, err := produce(t.Context(), fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
 		if err != nil || overridden || lines != plain {
 			t.Errorf("got %v %v %v", lines, overridden, err)
 		}
 	})
 	t.Run("skips trivial with flag", func(t *testing.T) {
 		withHolidays(t, sign, true, nil)
-		_, _, err := produce(fakeCommand(display{lines: plain, trivial: true}, nil), cfg, runOptions{skipTrivial: true}, now)
+		_, _, err := produce(t.Context(), fakeCommand(display{lines: plain, trivial: true}, nil), cfg, runOptions{skipTrivial: true}, now)
 		if !errors.Is(err, errSkipped) {
 			t.Errorf("err = %v, want errSkipped", err)
 		}
@@ -188,7 +188,7 @@ func TestProduce(t *testing.T) {
 	t.Run("holiday overrides", func(t *testing.T) {
 		calls := withHolidays(t, sign, false, nil)
 		for range 2 {
-			lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
+			lines, overridden, err := produce(t.Context(), fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
 			if err != nil || !overridden || lines != sign {
 				t.Errorf("got %v %v %v", lines, overridden, err)
 			}
@@ -199,7 +199,7 @@ func TestProduce(t *testing.T) {
 	})
 	t.Run("holiday lookup error ignored", func(t *testing.T) {
 		withHolidays(t, sign, false, errors.New("offline"))
-		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
+		lines, overridden, err := produce(t.Context(), fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
 		if err != nil || overridden || lines != plain {
 			t.Errorf("got %v %v %v", lines, overridden, err)
 		}
@@ -207,13 +207,13 @@ func TestProduce(t *testing.T) {
 	t.Run("command error wrapped", func(t *testing.T) {
 		withHolidays(t, sign, true, nil)
 		boom := errors.New("boom")
-		if _, _, err := produce(fakeCommand(display{}, boom), cfg, runOptions{}, now); !errors.Is(err, boom) {
+		if _, _, err := produce(t.Context(), fakeCommand(display{}, boom), cfg, runOptions{}, now); !errors.Is(err, boom) {
 			t.Errorf("err = %v, want boom", err)
 		}
 	})
 	t.Run("missing requirement", func(t *testing.T) {
 		cmd, _ := lookupCommand("weather")
-		if _, _, err := produce(cmd, config{}, runOptions{}, now); err == nil {
+		if _, _, err := produce(t.Context(), cmd, config{}, runOptions{}, now); err == nil {
 			t.Error("expected error without location")
 		}
 	})
@@ -383,27 +383,27 @@ func must(cfg config, _ []string, err error) config {
 func TestRunUsageErrors(t *testing.T) {
 	t.Setenv("VESTABOARD_CONFIG", filepath.Join(t.TempDir(), "missing.yaml"))
 	var out bytes.Buffer
-	if err := run(nil, &out, &out); err == nil || !strings.Contains(err.Error(), "usage") {
+	if err := run(t.Context(), nil, &out, &out); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Errorf("no args: %v", err)
 	}
-	if err := run([]string{"completion", "zsh"}, &out, &out); err != nil {
+	if err := run(t.Context(), []string{"completion", "zsh"}, &out, &out); err != nil {
 		t.Errorf("completion: %v", err)
 	}
-	if err := run([]string{"weather"}, &out, &out); err == nil {
+	if err := run(t.Context(), []string{"weather"}, &out, &out); err == nil {
 		t.Error("expected missing-config error")
 	}
-	if err := run([]string{"pattern", "-h"}, &out, &out); err != nil {
+	if err := run(t.Context(), []string{"pattern", "-h"}, &out, &out); err != nil {
 		t.Errorf("help should not need config: %v", err)
 	}
 	var uerr *usageError
-	if err := run([]string{"rain", "--skip-trivia"}, &out, &out); !errors.As(err, &uerr) {
+	if err := run(t.Context(), []string{"rain", "--skip-trivia"}, &out, &out); !errors.As(err, &uerr) {
 		t.Errorf("typo flag: err = %v, want usageError", err)
 	}
 }
 
 func TestStatusWithoutConfigSkipsNetworkCommands(t *testing.T) {
 	var out bytes.Buffer
-	runStatus(&out, config{}, at(9, 0))
+	runStatus(t.Context(), &out, config{}, at(9, 0))
 	for _, cmd := range boardCommands {
 		if !strings.Contains(out.String(), cmd.name) {
 			t.Errorf("status missing %q", cmd.name)
@@ -421,17 +421,20 @@ func TestRunBatchSendsSequentiallyWithGap(t *testing.T) {
 	withHolidays(t, [3]string{}, true, nil)
 	var events []string
 	origSend := send
-	send = func(_ config, lines [3]string) error {
+	send = func(context.Context, config, [3]string) error {
 		events = append(events, "send")
 		return nil
 	}
 	t.Cleanup(func() { send = origSend })
-	sleep := func(d time.Duration) {
+	origPause := pause
+	pause = func(_ context.Context, d time.Duration) error {
 		if d < 15*time.Second {
 			t.Errorf("gap %v shorter than API rate limit", d)
 		}
 		events = append(events, "sleep")
+		return nil
 	}
+	t.Cleanup(func() { pause = origPause })
 
 	jobs := []scheduleEntry{
 		{Command: "clock"},
@@ -439,10 +442,39 @@ func TestRunBatchSendsSequentiallyWithGap(t *testing.T) {
 		{Command: "season"},
 		{Command: "tearoff"},
 	}
-	runBatch(jobs, config{Token: "t"}, at(9, 0), sleep)
+	runBatch(t.Context(), jobs, config{Token: "t"}, at(9, 0))
 
 	want := []string{"send", "sleep", "send", "sleep", "send"}
 	if !slices.Equal(events, want) {
 		t.Errorf("events = %v, want %v", events, want)
+	}
+}
+
+func TestRunBatchStopsOnCancel(t *testing.T) {
+	t.Setenv("VESTABOARD_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
+	log.SetOutput(io.Discard)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	withHolidays(t, [3]string{}, true, nil)
+	sends := 0
+	origSend := send
+	send = func(context.Context, config, [3]string) error { sends++; return nil }
+	t.Cleanup(func() { send = origSend })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	runBatch(ctx, []scheduleEntry{{Command: "clock"}, {Command: "season"}}, config{Token: "t"}, at(9, 0))
+	if sends != 1 {
+		t.Errorf("sends = %d, want 1 (stop at the gap after cancel)", sends)
+	}
+}
+
+func TestSleepCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := sleep(ctx, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want Canceled", err)
+	}
+	if err := sleep(t.Context(), time.Millisecond); err != nil {
+		t.Errorf("err = %v", err)
 	}
 }

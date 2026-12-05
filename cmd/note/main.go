@@ -3,12 +3,15 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -16,7 +19,11 @@ import (
 var version = "dev"
 
 func main() {
-	err := run(os.Args[1:], os.Stdout, os.Stderr)
+	// Cancel in-flight requests and stop the daemon on Ctrl-C or SIGTERM
+	// (as sent by systemd).
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
 	var uerr *usageError
 	switch {
 	case err == nil:
@@ -32,7 +39,7 @@ func usage() error {
 	return fmt.Errorf("usage: note <%s>", strings.Join(commandNames(), "|"))
 }
 
-func run(args []string, stdout, stderr io.Writer) error {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return usage()
 	}
@@ -61,9 +68,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		logInvocation(stderr, name, cfg)
 		if name == "status" {
-			runStatus(stdout, cfg, now)
+			runStatus(ctx, stdout, cfg, now)
 		} else {
-			runDaemon(cfg)
+			runDaemon(ctx, cfg)
 		}
 		return nil
 	}
@@ -93,7 +100,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return nil
 	}
 
-	lines, overridden, err := produce(cmd, cfg, opts, now)
+	lines, overridden, err := produce(ctx, cmd, cfg, opts, now)
 	if errors.Is(err, errSkipped) {
 		return nil
 	}
@@ -103,7 +110,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if overridden {
 		fmt.Fprintf(stdout, "Holiday today; showing holiday sign instead of %s.\n", name)
 	}
-	if err := send(cfg, lines); err != nil {
+	if err := send(ctx, cfg, lines); err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "[%s]\n[%s]\n[%s]\n", lines[0], lines[1], lines[2])

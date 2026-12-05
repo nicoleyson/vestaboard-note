@@ -20,13 +20,13 @@ type apiResponse struct {
 
 // Fetch returns dew point and humidity for lat/lon. The bool is true when
 // the air is dry.
-func Fetch(lat, lon float64) ([3]string, bool, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf(
 		"%s?latitude=%f&longitude=%f&current=dew_point_2m,relative_humidity_2m",
 		apiURL, lat, lon,
 	)
 	var data apiResponse
-	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+	if err := httpjson.Get(ctx, url, &data); err != nil {
 		return [3]string{}, false, fmt.Errorf("open-meteo dewpoint: %w", err)
 	}
 

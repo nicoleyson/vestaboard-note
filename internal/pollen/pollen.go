@@ -21,10 +21,10 @@ type apiResponse struct {
 
 // Fetch returns pollen levels for lat/lon. The bool is true when all
 // levels are low.
-func Fetch(lat, lon float64) ([3]string, bool, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=grass_pollen,tree_pollen,weed_pollen", apiURL, lat, lon)
 	var data apiResponse
-	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+	if err := httpjson.Get(ctx, url, &data); err != nil {
 		return [3]string{}, false, fmt.Errorf("open-meteo pollen: %w", err)
 	}
 

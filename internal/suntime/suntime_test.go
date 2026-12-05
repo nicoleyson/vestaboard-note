@@ -54,7 +54,7 @@ func TestFetchTimes_parsesRFC3339(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	rise, set, err := sunapi.FetchTimes(37.7, -122.4, time.Now())
+	rise, set, err := sunapi.FetchTimes(t.Context(), 37.7, -122.4, time.Now())
 	if err != nil {
 		t.Fatalf("fetchTimes: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestFetchTimes_apiError(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	_, _, err := sunapi.FetchTimes(37.7, -122.4, time.Now())
+	_, _, err := sunapi.FetchTimes(t.Context(), 37.7, -122.4, time.Now())
 	if err == nil {
 		t.Fatal("expected error for non-OK status")
 	}
@@ -94,7 +94,7 @@ func TestFetch_rowLengths(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(37.7, -122.4)
+	lines, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestFetch_beforeRise_labelIsSunrise(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(37.7, -122.4)
+	lines, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestFetch_betweenRiseAndSet_labelIsSunset(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(37.7, -122.4)
+	lines, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestFetch_afterSet_fetchesTomorrowSunrise(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(37.7, -122.4)
+	lines, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}

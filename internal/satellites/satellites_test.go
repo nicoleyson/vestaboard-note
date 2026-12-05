@@ -122,7 +122,7 @@ func TestFetch_returnsISS(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestFetch_noInterestingSatellites_returnsTrivial(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestFetch_httpError_returnsTrivial(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	_, trivial, err := Fetch(37.7, -122.4)
+	_, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestFetch_emptyResponse_returnsTrivial(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	_, trivial, err := Fetch(37.7, -122.4)
+	_, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestFetch_rowLengths(t *testing.T) {
 	apiURL = srv.URL
 	defer func() { apiURL = old }()
 
-	lines, trivial, err := Fetch(37.7, -122.4)
+	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}

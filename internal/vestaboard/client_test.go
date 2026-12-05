@@ -105,7 +105,7 @@ func TestSendLines_success(t *testing.T) {
 	c := New("test-token")
 	c.lastSent = time.Time{}
 	lines := [3]string{"HELLO", "WORLD", "12345"}
-	if err := c.SendLines(lines); err != nil {
+	if err := c.SendLines(t.Context(), lines); err != nil {
 		t.Fatalf("SendLines error: %v", err)
 	}
 }
@@ -115,7 +115,7 @@ func TestSendLines_rateLimitError(t *testing.T) {
 	c.lastSent = time.Now()
 
 	lines := [3]string{"A", "B", "C"}
-	err := c.SendLines(lines)
+	err := c.SendLines(t.Context(), lines)
 	if err == nil {
 		t.Error("expected rate limit error when called immediately after lastSent")
 	}
@@ -134,7 +134,7 @@ func TestSendLines_non2xxReturnsError(t *testing.T) {
 	c := New("bad-token")
 	c.lastSent = time.Time{}
 	lines := [3]string{"A", "B", "C"}
-	err := c.SendLines(lines)
+	err := c.SendLines(t.Context(), lines)
 	if err == nil {
 		t.Error("expected error for HTTP 401")
 	}
@@ -154,7 +154,7 @@ func TestSendLines_setsLastSentOnSuccess(t *testing.T) {
 	c.lastSent = time.Time{}
 	before := time.Now()
 	lines := [3]string{"A", "B", "C"}
-	if err := c.SendLines(lines); err != nil {
+	if err := c.SendLines(t.Context(), lines); err != nil {
 		t.Fatalf("SendLines error: %v", err)
 	}
 	if c.lastSent.Before(before) {

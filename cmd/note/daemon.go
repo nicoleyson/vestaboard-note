@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -109,7 +111,9 @@ func (s *jobScheduler) due(now time.Time) []scheduleEntry {
 	return jobs
 }
 
-func runDaemon(cfg config) {
+// runDaemon runs scheduled jobs until ctx is cancelled, then waits for any
+// in-flight jobs to finish.
+func runDaemon(ctx context.Context, cfg config) {
 	loc := time.Local
 	if cfg.Timezone != "" {
 		// An invalid timezone was already reported by config validation.
@@ -129,12 +133,33 @@ func runDaemon(cfg config) {
 
 	log.Printf("daemon: starting (timezone=%s, jobs=%d)", loc, len(schedule))
 	sched := newJobScheduler(schedule)
+	var wg sync.WaitGroup
 	for {
 		now := time.Now().In(loc)
 		if jobs := sched.due(now); len(jobs) > 0 {
-			go runBatch(jobs, cfg, now, time.Sleep)
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				runBatch(ctx, jobs, cfg, now)
+			}()
 		}
-		time.Sleep(time.Until(now.Truncate(time.Minute).Add(time.Minute)))
+		if err := sleep(ctx, time.Until(now.Truncate(time.Minute).Add(time.Minute))); err != nil {
+			log.Printf("daemon: stopping; waiting for running jobs")
+			wg.Wait()
+			return
+		}
+	}
+}
+
+// sleep waits for d or until ctx is cancelled, returning ctx.Err() if so.
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
 	}
 }
 
@@ -142,21 +167,24 @@ func runDaemon(cfg config) {
 // rejects messages sent less than 15 seconds apart.
 const sendGap = 16 * time.Second
 
+// pause is the wait between sends; tests replace it.
+var pause = sleep
+
 // runBatch runs the jobs due in one minute sequentially, in schedule order,
 // so that they do not race each other to the board. The last job to send
 // is the one left on display.
-func runBatch(jobs []scheduleEntry, cfg config, now time.Time, sleep func(time.Duration)) {
+func runBatch(ctx context.Context, jobs []scheduleEntry, cfg config, now time.Time) {
 	sent := false
 	for _, job := range jobs {
-		if sent {
-			sleep(sendGap)
+		if sent && pause(ctx, sendGap) != nil {
+			return
 		}
-		sent = runJob(job, cfg, now)
+		sent = runJob(ctx, job, cfg, now)
 	}
 }
 
 // runJob runs one scheduled job and reports whether it sent to the board.
-func runJob(job scheduleEntry, cfg config, now time.Time) bool {
+func runJob(ctx context.Context, job scheduleEntry, cfg config, now time.Time) bool {
 	name := strings.TrimSpace(job.Command + " " + strings.Join(job.Args, " "))
 	if until, active := movieModeUntil(now); active {
 		log.Printf("daemon: %s skipped (movie mode until %s)", name, until.Format(time.RFC3339))
@@ -173,7 +201,7 @@ func runJob(job scheduleEntry, cfg config, now time.Time) bool {
 		return false
 	}
 	log.Printf("daemon: running %s", name)
-	lines, overridden, err := produce(cmd, cfg, opts, now)
+	lines, overridden, err := produce(ctx, cmd, cfg, opts, now)
 	if err != nil {
 		log.Printf("daemon: %v", err)
 		return false
@@ -181,7 +209,7 @@ func runJob(job scheduleEntry, cfg config, now time.Time) bool {
 	if overridden {
 		log.Printf("daemon: holiday today; showing holiday sign instead of %s", job.Command)
 	}
-	if err := send(cfg, lines); err != nil {
+	if err := send(ctx, cfg, lines); err != nil {
 		log.Printf("daemon: %s send: %v", job.Command, err)
 		return false
 	}

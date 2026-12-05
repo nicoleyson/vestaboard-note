@@ -31,7 +31,7 @@ var date = time.Date(2026, 6, 21, 12, 0, 0, 0, time.Local)
 
 func TestFetchTimes(t *testing.T) {
 	serve(t, http.StatusOK, `{"status":"OK","results":{"sunrise":"2026-06-21T09:25:00+00:00","sunset":"2026-06-22T00:31:00+00:00"}}`)
-	rise, set, err := FetchTimes(40.7, -74, date)
+	rise, set, err := FetchTimes(t.Context(), 40.7, -74, date)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestFetchTimesErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			serve(t, tt.status, tt.body)
-			_, _, err := FetchTimes(40.7, -74, date)
+			_, _, err := FetchTimes(t.Context(), 40.7, -74, date)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("err = %v, want containing %q", err, tt.want)
 			}

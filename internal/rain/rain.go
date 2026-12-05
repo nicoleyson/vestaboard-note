@@ -19,13 +19,13 @@ type apiResponse struct {
 
 // Fetch returns precipitation for lat/lon. The bool is true when it is
 // not raining.
-func Fetch(lat, lon float64) ([3]string, bool, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf(
 		"%s?latitude=%f&longitude=%f&current=precipitation",
 		apiURL, lat, lon,
 	)
 	var data apiResponse
-	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+	if err := httpjson.Get(ctx, url, &data); err != nil {
 		return [3]string{}, false, fmt.Errorf("open-meteo rain: %w", err)
 	}
 

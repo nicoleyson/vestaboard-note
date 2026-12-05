@@ -27,13 +27,13 @@ type aircraft struct {
 
 // Fetch returns the nearest aircraft overhead lat/lon. The bool is true
 // when nothing is overhead or OpenSky is rate limiting.
-func Fetch(lat, lon float64) ([3]string, bool, error) {
+func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	delta := 0.4
 	url := fmt.Sprintf("%s?lamin=%f&lomin=%f&lamax=%f&lomax=%f",
 		apiURL, lat-delta, lon-delta, lat+delta, lon+delta)
 
 	client := &http.Client{Timeout: 15 * time.Second}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

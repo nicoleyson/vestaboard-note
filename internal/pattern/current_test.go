@@ -96,7 +96,7 @@ func TestHolidayThemes_allProduceValidOutput(t *testing.T) {
 }
 
 func TestCurrent_rowLengths(t *testing.T) {
-	lines, err := Current(37.7, -122.4)
+	lines, err := Current(t.Context(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Current returned error: %v", err)
 	}
