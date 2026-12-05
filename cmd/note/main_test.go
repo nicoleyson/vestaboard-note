@@ -297,3 +297,34 @@ func TestStatusWithoutConfigSkipsNetworkCommands(t *testing.T) {
 		t.Errorf("weather not skipped:\n%s", out.String())
 	}
 }
+
+func TestRunBatchSendsSequentiallyWithGap(t *testing.T) {
+	t.Setenv("VESTABOARD_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
+	withHolidays(t, [3]string{}, true, nil)
+	var events []string
+	origSend := send
+	send = func(_ config, lines [3]string) error {
+		events = append(events, "send")
+		return nil
+	}
+	t.Cleanup(func() { send = origSend })
+	sleep := func(d time.Duration) {
+		if d < 15*time.Second {
+			t.Errorf("gap %v shorter than API rate limit", d)
+		}
+		events = append(events, "sleep")
+	}
+
+	jobs := []scheduleEntry{
+		{Command: "clock"},
+		{Command: "weather"}, // fails: no location, so no send and no gap after it
+		{Command: "season"},
+		{Command: "tearoff"},
+	}
+	runBatch(jobs, config{Token: "t"}, at(9, 0), sleep)
+
+	want := []string{"send", "sleep", "send", "sleep", "send"}
+	if !slices.Equal(events, want) {
+		t.Errorf("events = %v, want %v", events, want)
+	}
+}

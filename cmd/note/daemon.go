@@ -124,36 +124,55 @@ func runDaemon(cfg config) {
 	sched := newJobScheduler(schedule)
 	for {
 		now := time.Now().In(loc)
-		for _, job := range sched.due(now) {
-			go runJob(job, cfg, now)
+		if jobs := sched.due(now); len(jobs) > 0 {
+			go runBatch(jobs, cfg, now, time.Sleep)
 		}
 		time.Sleep(time.Until(now.Truncate(time.Minute).Add(time.Minute)))
 	}
 }
 
-func runJob(job scheduleEntry, cfg config, now time.Time) {
+// sendGap spaces out sends within one minute; the Vestaboard Cloud API
+// rejects messages sent less than 15 seconds apart.
+const sendGap = 16 * time.Second
+
+// runBatch runs the jobs due in one minute sequentially, in schedule order,
+// so that they do not race each other to the board. The last job to send
+// is the one left on display.
+func runBatch(jobs []scheduleEntry, cfg config, now time.Time, sleep func(time.Duration)) {
+	sent := false
+	for _, job := range jobs {
+		if sent {
+			sleep(sendGap)
+		}
+		sent = runJob(job, cfg, now)
+	}
+}
+
+// runJob runs one scheduled job and reports whether it sent to the board.
+func runJob(job scheduleEntry, cfg config, now time.Time) bool {
 	name := strings.TrimSpace(job.Command + " " + strings.Join(job.Args, " "))
 	if until, active := movieModeUntil(now); active {
 		log.Printf("daemon: %s skipped (movie mode until %s)", name, until.Format(time.RFC3339))
-		return
+		return false
 	}
 	cmd, ok := lookupCommand(job.Command)
 	if !ok {
 		log.Printf("daemon: unknown command %q", job.Command)
-		return
+		return false
 	}
 	log.Printf("daemon: running %s", name)
 	lines, overridden, err := produce(cmd, cfg, job.Args, now)
 	if err != nil {
 		log.Printf("daemon: %v", err)
-		return
+		return false
 	}
 	if overridden {
 		log.Printf("daemon: holiday today; showing holiday sign instead of %s", job.Command)
 	}
 	if err := send(cfg, lines); err != nil {
 		log.Printf("daemon: %s send: %v", job.Command, err)
-		return
+		return false
 	}
 	log.Printf("daemon: %s sent", job.Command)
+	return true
 }

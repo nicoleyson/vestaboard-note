@@ -190,8 +190,10 @@ func produce(cmd boardCommand, cfg config, args []string, now time.Time) (lines 
 	return out.lines, false, nil
 }
 
-// send pushes lines to the board.
-func send(cfg config, lines [3]string) error {
+// send pushes lines to the board. It is a variable so tests can stub it.
+var send = sendToBoard
+
+func sendToBoard(cfg config, lines [3]string) error {
 	if cfg.Token == "" {
 		return errors.New("token is required in config.yaml")
 	}
