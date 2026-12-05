@@ -2,15 +2,13 @@
 package onthisday
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"math/rand"
-	"net/http"
 	"strings"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -28,35 +26,9 @@ type apiResponse struct {
 // Fetch returns a historical event that happened on the day of t.
 func Fetch(t time.Time) ([3]string, error) {
 	url := fmt.Sprintf(apiURL, t.Month(), t.Day())
-	client := &http.Client{Timeout: 10 * time.Second}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return [3]string{}, err
-	}
-	req.Header.Set("User-Agent", "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard-note)")
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return [3]string{}, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		var buf bytes.Buffer
-		buf.ReadFrom(resp.Body)
-		s := buf.String()
-		if len(s) > 80 {
-			s = s[:80]
-		}
-		return [3]string{}, fmt.Errorf("wikipedia api %d: %s", resp.StatusCode, s)
-	}
-
 	var data apiResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return [3]string{}, err
+	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+		return [3]string{}, fmt.Errorf("wikipedia api: %w", err)
 	}
 	if len(data.Events) == 0 {
 		return [3]string{}, fmt.Errorf("no events found for %s %d", t.Month().String()[:3], t.Day())

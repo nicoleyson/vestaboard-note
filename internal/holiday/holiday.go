@@ -3,13 +3,13 @@
 package holiday
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"math"
-	"net/http"
 	"strings"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -18,10 +18,6 @@ var (
 	nominatimURL = "https://nominatim.openstreetmap.org/reverse"
 	nagerURL     = "https://date.nager.at/api/v3/PublicHolidays"
 )
-
-const userAgent = "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard-note)"
-
-var httpClient = &http.Client{Timeout: 10 * time.Second}
 
 type nominatimResponse struct {
 	Address struct {
@@ -50,28 +46,10 @@ type Options struct {
 	Exclude []string
 }
 
-func getJSON(url string, target any) error {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "application/json")
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d from %s", resp.StatusCode, url)
-	}
-	return json.NewDecoder(resp.Body).Decode(target)
-}
-
 func countryCode(lat, lon float64) (string, error) {
 	url := fmt.Sprintf("%s?lat=%f&lon=%f&format=json&zoom=3", nominatimURL, lat, lon)
 	var resp nominatimResponse
-	if err := getJSON(url, &resp); err != nil {
+	if err := httpjson.Get(context.Background(), url, &resp); err != nil {
 		return "", fmt.Errorf("reverse geocode: %w", err)
 	}
 	code := strings.ToUpper(resp.Address.CountryCode)
@@ -84,7 +62,7 @@ func countryCode(lat, lon float64) (string, error) {
 func fetchHolidays(code string, year int) ([]nagerHoliday, error) {
 	url := fmt.Sprintf("%s/%d/%s", nagerURL, year, code)
 	var holidays []nagerHoliday
-	if err := getJSON(url, &holidays); err != nil {
+	if err := httpjson.Get(context.Background(), url, &holidays); err != nil {
 		return nil, fmt.Errorf("fetch holidays: %w", err)
 	}
 	return holidays, nil

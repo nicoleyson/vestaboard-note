@@ -2,11 +2,10 @@
 package pollen
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
-	"net/http"
-	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -24,20 +23,9 @@ type apiResponse struct {
 // levels are low.
 func Fetch(lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=grass_pollen,tree_pollen,weed_pollen", apiURL, lat, lon)
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(url)
-	if err != nil {
-		return [3]string{}, false, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return [3]string{}, false, fmt.Errorf("open-meteo pollen status %d", resp.StatusCode)
-	}
-
 	var data apiResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return [3]string{}, false, err
+	if err := httpjson.Get(context.Background(), url, &data); err != nil {
+		return [3]string{}, false, fmt.Errorf("open-meteo pollen: %w", err)
 	}
 
 	grass := data.Current.GrassPollen

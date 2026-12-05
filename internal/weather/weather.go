@@ -3,14 +3,13 @@ package weather
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
-	"net/http"
 	"strings"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/geo"
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -20,23 +19,6 @@ var (
 )
 
 const metarSearchDelta = 2.0
-
-func getJSON(ctx context.Context, url string, target interface{}) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "vestaboard-note/1.0 +https://github.com/nicoleyson/vestaboard-note")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d from %s", resp.StatusCode, url)
-	}
-	return json.NewDecoder(resp.Body).Decode(target)
-}
 
 func nearestStation(ctx context.Context, lat, lon float64) (string, error) {
 	delta := metarSearchDelta
@@ -49,7 +31,7 @@ func nearestStation(ctx context.Context, lat, lon float64) (string, error) {
 			Lat    float64 `json:"lat"`
 			Lon    float64 `json:"lon"`
 		}
-		if err := getJSON(ctx, url, &stations); err != nil {
+		if err := httpjson.Get(ctx, url, &stations); err != nil {
 			return "", err
 		}
 		if len(stations) > 0 {
@@ -144,7 +126,7 @@ func Fetch(lat, lon float64) ([3]string, error) {
 		Cover string  `json:"cover"`
 		RawOb string  `json:"rawOb"`
 	}
-	if err := getJSON(ctx, url, &results); err != nil {
+	if err := httpjson.Get(ctx, url, &results); err != nil {
 		return [3]string{}, fmt.Errorf("metar fetch: %w", err)
 	}
 	if len(results) == 0 {
