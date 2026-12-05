@@ -8,7 +8,7 @@ GIT_SHA        := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 
 SYSTEMD_USER_DIR := $(HOME)/.config/systemd/user
 
-.PHONY: build install uninstall run-weather run-clock run-calendar tidy lint status \
+.PHONY: build install uninstall run-weather run-clock run-calendar tidy lint test check status \
         cron cron-init cron-update cron-uninstall _cron-render _cron-apply \
         config-init daemon daemon-uninstall
 
@@ -44,10 +44,19 @@ run-calendar: build
 tidy:
 	go mod tidy
 
+STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
+
 lint:
+	@test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
 	go vet ./...
-	@which staticcheck > /dev/null 2>&1 || go install honnef.co/go/tools/cmd/staticcheck@latest
-	staticcheck ./...
+	go run $(STATICCHECK) ./...
+
+test:
+	go test -race ./...
+
+# check runs everything CI runs.
+check: lint test
+	go mod tidy -diff
 
 status: build
 	./$(BIN) status
@@ -115,7 +124,7 @@ config-init:
 
 daemon: build
 	@mkdir -p $(SYSTEMD_USER_DIR)
-	@printf '[Unit]\nDescription=Vestaboard Note Daemon\nAfter=network.target\n\n[Service]\nType=simple\nWorkingDirectory=$(VESTABOARD_DIR)\nExecStart=$(NOTE_BIN) daemon\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=default.target\n' \
+	@printf '[Unit]\nDescription=Vestaboard Note Daemon\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=simple\nWorkingDirectory=$(VESTABOARD_DIR)\nExecStart=$(NOTE_BIN) daemon\nRestart=on-failure\nRestartSec=10\n\n[Install]\nWantedBy=default.target\n' \
 	  > $(SYSTEMD_USER_DIR)/vestaboard.service
 	loginctl enable-linger $(USER)
 	systemctl --user daemon-reload
