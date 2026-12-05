@@ -149,6 +149,8 @@ func Fetch(lat, lon float64) ([3]string, error) {
 		yesterday := now.AddDate(0, 0, -1)
 		_, nightStart, err = sunapi.FetchTimes(lat, lon, yesterday)
 		if err != nil {
+			// Today's times are known, so degrade to a mid-night scene
+			// rather than failing.
 			return renderNight(0.5), nil
 		}
 		nextRise = rise
@@ -166,12 +168,6 @@ func Fetch(lat, lon float64) ([3]string, error) {
 		return renderNight(0.5), nil
 	}
 	elapsed := now.Sub(nightStart).Seconds()
-	progress := elapsed / nightLen
-	if progress < 0 {
-		progress = 0
-	}
-	if progress > 1 {
-		progress = 1
-	}
+	progress := min(max(elapsed/nightLen, 0), 1)
 	return renderNight(progress), nil
 }

@@ -16,7 +16,7 @@ import (
 var apiURL = "https://opensky-network.org/api/states/all"
 
 type apiResponse struct {
-	States [][]interface{} `json:"states"`
+	States [][]any `json:"states"`
 }
 
 type aircraft struct {
@@ -98,7 +98,7 @@ func Fetch(lat, lon float64) ([3]string, bool, error) {
 	return [3]string{row1, row2, row3}, false, nil
 }
 
-func parseFirst(states [][]interface{}) *aircraft {
+func parseFirst(states [][]any) *aircraft {
 	for _, s := range states {
 		if len(s) < 8 {
 			continue

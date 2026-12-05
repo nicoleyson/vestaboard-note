@@ -180,17 +180,29 @@ func TestFetch_summaryTruncatedTo15(t *testing.T) {
 	}
 }
 
-func TestFetch_singleURLNon200_returnsNoEvents(t *testing.T) {
+func TestFetch_singleURLNon200_returnsError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 	}))
 	defer srv.Close()
 
-	lines, err := Fetch([]string{srv.URL})
-	if err == nil {
+	if _, err := Fetch([]string{srv.URL}); err == nil {
 		t.Error("expected error when the only URL returns non-200")
 	}
-	_ = lines
+}
+
+func TestFetch_oneURLFailsOtherEmpty_returnsError(t *testing.T) {
+	emptySrv := serveICal(t, makeICal(nil))
+	defer emptySrv.Close()
+	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "gone", http.StatusGone)
+	}))
+	defer badSrv.Close()
+
+	_, err := Fetch([]string{badSrv.URL, emptySrv.URL})
+	if err == nil || !strings.Contains(err.Error(), "1 of 2") {
+		t.Errorf("err = %v, want partial-failure error instead of NO EVENTS", err)
+	}
 }
 
 func TestFetch_oneURLFailsOneSucceeds_showsEvent(t *testing.T) {

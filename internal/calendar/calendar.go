@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"time"
 
 	ics "github.com/arran4/golang-ical"
@@ -87,8 +87,10 @@ func Fetch(urls []string) ([3]string, error) {
 	}
 
 	if len(upcoming) == 0 {
-		if len(fetchErrs) > 0 && len(fetchErrs) == len(urls) {
-			return [3]string{}, fmt.Errorf("all calendar fetches failed: %w", errors.Join(fetchErrs...))
+		// Claiming "no events" while a feed is unreachable would hide the
+		// failure, so report it instead.
+		if len(fetchErrs) > 0 {
+			return [3]string{}, fmt.Errorf("%d of %d calendar feeds failed: %w", len(fetchErrs), len(urls), errors.Join(fetchErrs...))
 		}
 		return [3]string{
 			layout.Center("NO EVENTS", layout.Cols),
@@ -97,9 +99,7 @@ func Fetch(urls []string) ([3]string, error) {
 		}, nil
 	}
 
-	sort.Slice(upcoming, func(i, j int) bool {
-		return upcoming[i].start.Before(upcoming[j].start)
-	})
+	slices.SortFunc(upcoming, func(a, b event) int { return a.start.Compare(b.start) })
 
 	next := upcoming[0]
 	localStart := next.start.Local()
