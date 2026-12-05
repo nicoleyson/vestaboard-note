@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // Board dimensions in tiles.
@@ -110,43 +109,37 @@ func PadRight(s string, width int) string {
 
 // Wrap splits text into lines of at most width columns on word boundaries.
 func Wrap(text string, width int) []string {
-	words := strings.Fields(strings.ToUpper(text))
-	if len(words) == 0 {
-		return nil
+	var (
+		lines []string
+		cur   []rune
+	)
+	flush := func() {
+		if len(cur) > 0 {
+			lines = append(lines, PadRight(string(cur), width))
+			cur = cur[:0]
+		}
 	}
-	var lines []string
-	current := ""
-	for _, word := range words {
-		wordRunes := []rune(word)
-		for utf8.RuneCountInString(word) > width {
-			space := width - utf8.RuneCountInString(current)
-			if current != "" {
-				space--
+	for _, word := range strings.Fields(strings.ToUpper(text)) {
+		w := []rune(word)
+		if len(w) > width {
+			// Hard-break words longer than a line, after the pending line.
+			flush()
+			for len(w) > width {
+				lines = append(lines, string(w[:width]))
+				w = w[width:]
 			}
-			if space <= 0 {
-				lines = append(lines, PadRight(current, width))
-				current = ""
-				space = width
-			}
-			lines = append(lines, PadRight(string(wordRunes[:space]), width))
-			wordRunes = wordRunes[space:]
-			word = string(wordRunes)
 		}
-		if word == "" {
-			continue
-		}
-		if current == "" {
-			current = word
-		} else if utf8.RuneCountInString(current)+1+utf8.RuneCountInString(word) <= width {
-			current += " " + word
-		} else {
-			lines = append(lines, PadRight(current, width))
-			current = word
+		switch {
+		case len(cur) == 0:
+			cur = append(cur, w...)
+		case len(cur)+1+len(w) <= width:
+			cur = append(append(cur, ' '), w...)
+		default:
+			flush()
+			cur = append(cur, w...)
 		}
 	}
-	if current != "" {
-		lines = append(lines, PadRight(current, width))
-	}
+	flush()
 	return lines
 }
 
@@ -163,7 +156,7 @@ func Truncate(s string, n int) string {
 	return string(runes[:n-1]) + "~"
 }
 
-var shortcodeRe = regexp.MustCompile(`:[a-zA-Z0-9_+-]+:`)
+var shortcodeRe = regexp.MustCompile(`:[a-zA-Z_][a-zA-Z0-9_+-]*:`)
 
 // StripEmoji removes emoji and :shortcodes: from s, mapping hearts to the
 // board's heart tile.

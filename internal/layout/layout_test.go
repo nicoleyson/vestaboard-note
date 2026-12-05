@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -187,5 +188,31 @@ func TestCodesLines(t *testing.T) {
 	}
 	if !strings.HasPrefix(lines[1], "{63}{0}") {
 		t.Errorf("row 1 = %q", lines[1])
+	}
+}
+
+func TestWrapLongWords(t *testing.T) {
+	tests := []struct {
+		in    string
+		width int
+		want  []string
+	}{
+		{"AB CDEFGHIJ", 5, []string{"AB   ", "CDEFG", "HIJ  "}},
+		{"THE INTERNATIONALIZATION", 15, []string{"THE            ", "INTERNATIONALIZ", "ATION          "}},
+		{"ABCDEFGHIJ", 5, []string{"ABCDE", "FGHIJ"}},
+		{"ABCDEF GH", 5, []string{"ABCDE", "F GH "}},
+		{"", 5, nil},
+	}
+	for _, tt := range tests {
+		got := Wrap(tt.in, tt.width)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("Wrap(%q, %d) = %q, want %q", tt.in, tt.width, got, tt.want)
+		}
+	}
+}
+
+func TestStripEmojiKeepsTimes(t *testing.T) {
+	if got := StripEmoji("AT 10:30:45 :tada:"); got != "AT 10:30:45" {
+		t.Errorf("got %q", got)
 	}
 }
