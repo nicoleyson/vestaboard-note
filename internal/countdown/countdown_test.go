@@ -39,7 +39,7 @@ func TestFormat_inDays(t *testing.T) {
 }
 
 func TestFormat_today(t *testing.T) {
-	// Event is at midnight; now is 6 hours later same day → days = ceil(-0.25) = 0
+	// Event is at midnight; now is later the same day.
 	now := time.Date(2025, 7, 4, 6, 0, 0, 0, time.UTC)
 	events := []Event{
 		{Label: "VACATION", Date: time.Date(2025, 7, 4, 0, 0, 0, 0, time.UTC)},
@@ -134,5 +134,41 @@ func TestFormat_prefersFutureOverPast(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("future event not preferred over closer past event: got %q %q %q", lines[0], lines[1], lines[2])
+	}
+}
+
+func TestFormat_todayWinsOverLaterEvent(t *testing.T) {
+	now := time.Date(2025, 7, 4, 15, 0, 0, 0, time.UTC)
+	events := []Event{
+		{Label: "LATER", Date: time.Date(2025, 8, 1, 0, 0, 0, 0, time.UTC)},
+		{Label: "PARTY", Date: time.Date(2025, 7, 4, 0, 0, 0, 0, time.UTC)},
+	}
+	lines := Format(events, now)
+	if !strings.Contains(lines[1], "PARTY") || !strings.Contains(lines[2], "TODAY") {
+		t.Errorf("got %q", lines)
+	}
+}
+
+func TestFormat_mostRecentPast(t *testing.T) {
+	now := time.Date(2025, 7, 10, 9, 0, 0, 0, time.UTC)
+	events := []Event{
+		{Label: "OLD", Date: time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)},
+		{Label: "RECENT", Date: time.Date(2025, 7, 9, 0, 0, 0, 0, time.UTC)},
+	}
+	lines := Format(events, now)
+	if !strings.Contains(lines[1], "RECENT") || !strings.Contains(lines[2], "1 DAY AGO") {
+		t.Errorf("got %q", lines)
+	}
+}
+
+func TestDaysBetweenIgnoresTimeOfDayAndDST(t *testing.T) {
+	la, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Skip(err)
+	}
+	// Across the November DST change: 23:30 on Nov 1 to Nov 3 is 2 days.
+	now := time.Date(2025, 11, 1, 23, 30, 0, 0, la)
+	if got := daysBetween(now, time.Date(2025, 11, 3, 0, 0, 0, 0, time.UTC)); got != 2 {
+		t.Errorf("daysBetween = %d, want 2", got)
 	}
 }

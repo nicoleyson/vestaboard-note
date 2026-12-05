@@ -2,8 +2,6 @@
 package countdown
 
 import (
-	"fmt"
-	"math"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
@@ -15,60 +13,37 @@ type Event struct {
 	Date  time.Time `yaml:"date"`
 }
 
-// Format renders the days until the nearest upcoming event.
+// Format renders the days until the nearest upcoming event, or since the
+// most recent one if all are past. Days are counted by calendar date, so an
+// event is "TODAY" all day.
 func Format(events []Event, now time.Time) [3]string {
 	if len(events) == 0 {
 		return layout.Centered("COUNTDOWN", "NO EVENTS", "SET IN CONFIG")
 	}
-
-	next := nearest(events, now)
-	days := int(math.Ceil(next.Date.Sub(now).Hours() / 24))
-
-	row2 := layout.Center(next.Label, layout.Cols)
-	var row3 string
-	switch {
-	case days < 0:
-		row3 = layout.Center(fmt.Sprintf("%d DAYS AGO", -days), layout.Cols)
-	case days == 0:
-		row3 = layout.Center("TODAY", layout.Cols)
-	case days == 1:
-		row3 = layout.Center("TOMORROW", layout.Cols)
-	default:
-		row3 = layout.Center(fmt.Sprintf("IN %d DAYS", days), layout.Cols)
-	}
-
-	return [3]string{
-		layout.Center("COUNTDOWN", layout.Cols),
-		row2,
-		row3,
-	}
+	next, days := nearest(events, now)
+	return layout.Centered("COUNTDOWN", next.Label, layout.RelativeDays(days))
 }
 
-func nearest(events []Event, now time.Time) Event {
-	var bestFuture *Event
-	bestFutureDiff := math.MaxFloat64
-	var bestPast *Event
-	bestPastDiff := math.MaxFloat64
-
-	for i := range events {
-		e := &events[i]
-		diff := e.Date.Sub(now).Hours()
-		if diff >= 0 {
-			if diff < bestFutureDiff {
-				bestFutureDiff = diff
-				bestFuture = e
-			}
-		} else {
-			absDiff := -diff
-			if absDiff < bestPastDiff {
-				bestPastDiff = absDiff
-				bestPast = e
-			}
+// nearest returns the soonest event today or later, or else the most
+// recent past event, with its day offset from now.
+func nearest(events []Event, now time.Time) (Event, int) {
+	best, bestDays := events[0], daysBetween(now, events[0].Date)
+	for _, e := range events[1:] {
+		d := daysBetween(now, e.Date)
+		switch {
+		case d >= 0 && (bestDays < 0 || d < bestDays):
+			best, bestDays = e, d
+		case d < 0 && bestDays < 0 && d > bestDays:
+			best, bestDays = e, d
 		}
 	}
+	return best, bestDays
+}
 
-	if bestFuture != nil {
-		return *bestFuture
-	}
-	return *bestPast
+// daysBetween counts calendar days from now's date to date's date, each in
+// its own time zone, ignoring the time of day.
+func daysBetween(now, date time.Time) int {
+	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	to := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+	return int(to.Sub(from).Hours() / 24)
 }

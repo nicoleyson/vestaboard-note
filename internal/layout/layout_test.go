@@ -216,3 +216,11 @@ func TestStripEmojiKeepsTimes(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestRelativeDays(t *testing.T) {
+	for n, want := range map[int]string{0: "TODAY", 1: "TOMORROW", 5: "IN 5 DAYS", -1: "1 DAY AGO", -6: "6 DAYS AGO"} {
+		if got := RelativeDays(n); got != want {
+			t.Errorf("RelativeDays(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

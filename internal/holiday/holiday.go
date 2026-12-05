@@ -366,16 +366,6 @@ func fetchAt(ctx context.Context, now time.Time, lat, lon float64, options Optio
 	}
 
 	row2, _ := wrapRows(nextName)
-
-	var row3 string
-	switch days {
-	case 0:
-		row3 = layout.Center("TODAY", layout.Cols)
-	case 1:
-		row3 = layout.Center("TOMORROW", layout.Cols)
-	default:
-		row3 = layout.Center(fmt.Sprintf("IN %d DAYS", days), layout.Cols)
-	}
-
+	row3 := layout.Center(layout.RelativeDays(days), layout.Cols)
 	return [3]string{artStrip(nextName), row2, row3}, true, nil
 }

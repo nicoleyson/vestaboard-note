@@ -98,6 +98,23 @@ func Centered(row1, row2, row3 string) [Rows]string {
 	return [Rows]string{Center(row1, Cols), Center(row2, Cols), Center(row3, Cols)}
 }
 
+// RelativeDays describes a day offset from today: TODAY, TOMORROW,
+// IN 3 DAYS, 1 DAY AGO, 4 DAYS AGO.
+func RelativeDays(n int) string {
+	switch {
+	case n == 0:
+		return "TODAY"
+	case n == 1:
+		return "TOMORROW"
+	case n > 1:
+		return fmt.Sprintf("IN %d DAYS", n)
+	case n == -1:
+		return "1 DAY AGO"
+	default:
+		return fmt.Sprintf("%d DAYS AGO", -n)
+	}
+}
+
 // PadRight pads s with spaces to width columns.
 func PadRight(s string, width int) string {
 	runes := []rune(strings.ToUpper(s))
