@@ -52,7 +52,7 @@ type holidayCache struct {
 	key    string
 	lines  [3]string
 	active bool
-	fetch  func(ctx context.Context, lat, lon float64, opts holiday.Options) ([3]string, bool, error)
+	fetch  func(ctx context.Context, now time.Time, lat, lon float64, opts holiday.Options) ([3]string, bool, error)
 }
 
 var holidays = &holidayCache{fetch: holiday.Fetch}
@@ -64,7 +64,7 @@ func (h *holidayCache) today(ctx context.Context, cfg config, now time.Time) ([3
 	if h.key == key {
 		return h.lines, h.active, nil
 	}
-	lines, trivial, err := h.fetch(ctx, cfg.Lat, cfg.Lon, cfg.holidayOptions())
+	lines, trivial, err := h.fetch(ctx, now, cfg.Lat, cfg.Lon, cfg.holidayOptions())
 	if err != nil {
 		return [3]string{}, false, err
 	}

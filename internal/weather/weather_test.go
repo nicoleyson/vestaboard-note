@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/geo"
 )
@@ -96,7 +98,7 @@ func TestFetch_stationsError(t *testing.T) {
 	metarStationsURL = stationsSrv.URL
 	defer func() { metarStationsURL = oldStations }()
 
-	_, err := Fetch(t.Context(), 45.5, -122.6)
+	_, err := Fetch(t.Context(), time.Now(), 45.5, -122.6)
 	if err == nil {
 		t.Error("expected error when stations API returns 500")
 	}
@@ -133,7 +135,7 @@ func TestFetch_fullSuccess(t *testing.T) {
 		metarURL = oldMetar
 	}()
 
-	lines, err := Fetch(t.Context(), 45.5, -122.6)
+	lines, err := Fetch(t.Context(), time.Date(2026, time.March, 7, 9, 0, 0, 0, time.UTC), 45.5, -122.6)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -144,5 +146,8 @@ func TestFetch_fullSuccess(t *testing.T) {
 		if len([]rune(lines[i])) != 15 {
 			t.Errorf("row %d len = %d, want 15: %q", i, len([]rune(lines[i])), lines[i])
 		}
+	}
+	if !strings.Contains(lines[1], "3/7") {
+		t.Errorf("row 1 = %q, want the date 3/7", lines[1])
 	}
 }

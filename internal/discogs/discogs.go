@@ -121,13 +121,12 @@ func weightedPick(records []record, scores []int) record {
 
 // Fetch picks a record from username's collection that suits the current
 // weather at lat/lon and the time of day.
-func Fetch(ctx context.Context, username, token string, lat, lon float64) ([3]string, error) {
+func Fetch(ctx context.Context, now time.Time, username, token string, lat, lon float64) ([3]string, error) {
 	wmoCode, err := fetchWMO(ctx, lat, lon)
 	if err != nil {
 		wmoCode = 0
 	}
 
-	now := time.Now()
 	s := seasonFor(now)
 	slot := timeSlotFor(now)
 

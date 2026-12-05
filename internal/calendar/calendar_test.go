@@ -50,7 +50,7 @@ func TestFetch_noEvents_returnsNoEventsMessage(t *testing.T) {
 	srv := serveICal(t, ical)
 	defer srv.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestFetch_upcomingEvent_rowLengths(t *testing.T) {
 	srv := serveICal(t, ical)
 	defer srv.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestFetch_upcomingEvent_row3ContainsSummary(t *testing.T) {
 	srv := serveICal(t, ical)
 	defer srv.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestFetch_allURLsFail_returnsError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	srv.Close()
 
-	_, err := Fetch(t.Context(), []string{srv.URL})
+	_, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err == nil {
 		t.Fatal("expected error when all URLs fail, got nil")
 	}
@@ -116,7 +116,7 @@ func TestFetch_deduplicatesUID(t *testing.T) {
 	srv2 := serveICal(t, ical)
 	defer srv2.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv1.URL, srv2.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv1.URL, srv2.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestFetch_picksEarliestEvent(t *testing.T) {
 	srv := serveICal(t, ical)
 	defer srv.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestFetch_allDayEvent_todayIncluded(t *testing.T) {
 	srv := serveICal(t, ical)
 	defer srv.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestFetch_summaryTruncatedTo15(t *testing.T) {
 	srv := serveICal(t, ical)
 	defer srv.Close()
 
-	lines, err := Fetch(t.Context(), []string{srv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestFetch_singleURLNon200_returnsError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := Fetch(t.Context(), []string{srv.URL}); err == nil {
+	if _, err := Fetch(t.Context(), time.Now(), []string{srv.URL}); err == nil {
 		t.Error("expected error when the only URL returns non-200")
 	}
 }
@@ -199,7 +199,7 @@ func TestFetch_oneURLFailsOtherEmpty_returnsError(t *testing.T) {
 	}))
 	defer badSrv.Close()
 
-	_, err := Fetch(t.Context(), []string{badSrv.URL, emptySrv.URL})
+	_, err := Fetch(t.Context(), time.Now(), []string{badSrv.URL, emptySrv.URL})
 	if err == nil || !strings.Contains(err.Error(), "1 of 2") {
 		t.Errorf("err = %v, want partial-failure error instead of NO EVENTS", err)
 	}
@@ -218,7 +218,7 @@ func TestFetch_oneURLFailsOneSucceeds_showsEvent(t *testing.T) {
 	}))
 	defer badSrv.Close()
 
-	lines, err := Fetch(t.Context(), []string{badSrv.URL, goodSrv.URL})
+	lines, err := Fetch(t.Context(), time.Now(), []string{badSrv.URL, goodSrv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error when one URL succeeds: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestFetch_errorsDoNotLeakFeedURL(t *testing.T) {
 	secret := srv.URL + "/private-SECRETTOKEN/basic.ics"
 	dead := "http://127.0.0.1:1/private-OTHERSECRET/basic.ics"
 
-	_, err := Fetch(t.Context(), []string{secret, dead})
+	_, err := Fetch(t.Context(), time.Now(), []string{secret, dead})
 	if err == nil {
 		t.Fatal("expected error")
 	}

@@ -111,8 +111,7 @@ func renderNight(progress float64) [3]string {
 }
 
 // Fetch renders art for the next sunrise or sunset at lat/lon.
-func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
-	now := time.Now()
+func Fetch(ctx context.Context, now time.Time, lat, lon float64) ([3]string, error) {
 	rise, set, err := sunapi.FetchTimes(ctx, lat, lon, now)
 	if err != nil {
 		return [3]string{}, err

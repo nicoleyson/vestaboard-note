@@ -60,7 +60,7 @@ type boardCommand struct {
 }
 
 var boardCommands = []boardCommand{
-	{"weather", "Current conditions", "", needLocation, located(weather.Fetch)},
+	{"weather", "Current conditions", "", needLocation, locatedAt(weather.Fetch)},
 	{"clock", "Date and time", "", nil, static(clock.Format)},
 	{"calendar", "Next calendar event", "", needCalendar, runCalendar},
 	{"moonphase", "Lunar phase", "", nil, static(moonphase.Format)},
@@ -69,8 +69,8 @@ var boardCommands = []boardCommand{
 	{"countdown", "Days until configured event", "", nil, runCountdown},
 	{"discogs", "Record matched to weather and time", "", needDiscogs, runDiscogs},
 	{"pattern", "Random art and color patterns", "name", nil, runPattern},
-	{"suntime", "Next sunrise or sunset time", "", needLocation, located(suntime.Fetch)},
-	{"sunscene", "Next sunrise or sunset color art", "", needLocation, located(sunscene.Fetch)},
+	{"suntime", "Next sunrise or sunset time", "", needLocation, locatedAt(suntime.Fetch)},
+	{"sunscene", "Next sunrise or sunset color art", "", needLocation, locatedAt(sunscene.Fetch)},
 	{"pollen", "Pollen levels by type", "", needLocation, locatedTrivial(pollen.Fetch)},
 	{"uv", "UV index with color scale", "", needLocation, located(uv.Fetch)},
 	{"rain", "Precipitation level and intensity", "", needLocation, locatedTrivial(rain.Fetch)},
@@ -136,6 +136,14 @@ func located(f func(ctx context.Context, lat, lon float64) ([3]string, error)) r
 	}
 }
 
+// locatedAt is located for fetchers that depend on the current time.
+func locatedAt(f func(ctx context.Context, now time.Time, lat, lon float64) ([3]string, error)) runFunc {
+	return func(ctx context.Context, r request) (display, error) {
+		lines, err := f(ctx, r.now, r.cfg.Lat, r.cfg.Lon)
+		return display{lines: lines}, err
+	}
+}
+
 func locatedTrivial(f func(ctx context.Context, lat, lon float64) ([3]string, bool, error)) runFunc {
 	return func(ctx context.Context, r request) (display, error) {
 		lines, trivial, err := f(ctx, r.cfg.Lat, r.cfg.Lon)
@@ -144,7 +152,7 @@ func locatedTrivial(f func(ctx context.Context, lat, lon float64) ([3]string, bo
 }
 
 func runCalendar(ctx context.Context, r request) (display, error) {
-	lines, err := calendar.Fetch(ctx, r.cfg.ICalURLs)
+	lines, err := calendar.Fetch(ctx, r.now, r.cfg.ICalURLs)
 	return display{lines: lines}, err
 }
 
@@ -153,12 +161,12 @@ func runCountdown(_ context.Context, r request) (display, error) {
 }
 
 func runDiscogs(ctx context.Context, r request) (display, error) {
-	lines, err := discogs.Fetch(ctx, r.cfg.DiscogsUsername, r.cfg.DiscogsToken, r.cfg.Lat, r.cfg.Lon)
+	lines, err := discogs.Fetch(ctx, r.now, r.cfg.DiscogsUsername, r.cfg.DiscogsToken, r.cfg.Lat, r.cfg.Lon)
 	return display{lines: lines}, err
 }
 
 func runHoliday(ctx context.Context, r request) (display, error) {
-	lines, trivial, err := holiday.Fetch(ctx, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
+	lines, trivial, err := holiday.Fetch(ctx, r.now, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
 	return display{lines: lines, trivial: trivial}, err
 }
 
@@ -174,7 +182,7 @@ func runPattern(ctx context.Context, r request) (display, error) {
 			return display{}, fmt.Errorf("pattern current: %w", err)
 		}
 		// Without a holiday lookup the pattern falls back to the season.
-		name, _ := holiday.Today(ctx, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
+		name, _ := holiday.Today(ctx, r.now, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
 		return display{lines: pattern.Current(r.now, name)}, nil
 	default:
 		lines, err := pattern.Generate(r.operand)

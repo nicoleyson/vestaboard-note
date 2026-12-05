@@ -281,17 +281,11 @@ func holidaySign(name string) [3]string {
 	return [3]string{decoration, row2, row3}
 }
 
-// Today returns the name of today's holiday at lat/lon, including built-in
+// Today returns the name of the holiday on the day of now at lat/lon, including built-in
 // and custom observances and honoring exclusions, or "" if there is none.
-func Today(ctx context.Context, lat, lon float64, opts Options) (string, error) {
-	l, err := lookupAt(ctx, time.Now(), lat, lon, opts)
+func Today(ctx context.Context, now time.Time, lat, lon float64, opts Options) (string, error) {
+	l, err := lookupAt(ctx, now, lat, lon, opts)
 	return l.today, err
-}
-
-// Fetch returns a holiday sign for today, or a countdown to the next
-// holiday. The bool is true (trivial) when today is not a holiday.
-func Fetch(ctx context.Context, lat, lon float64, opts Options) ([3]string, bool, error) {
-	return fetchAt(ctx, time.Now(), lat, lon, opts)
 }
 
 // lookup is today's holiday, if any, and what is needed to find the next.
@@ -326,7 +320,9 @@ func lookupAt(ctx context.Context, now time.Time, lat, lon float64, opts Options
 	return lookup{today: findToday(holidays, now.Format(time.DateOnly)), country: code, holidays: holidays}, nil
 }
 
-func fetchAt(ctx context.Context, now time.Time, lat, lon float64, opts Options) ([3]string, bool, error) {
+// Fetch returns a holiday sign for the day of now, or a countdown to the
+// next holiday. The bool is true (trivial) when it is not a holiday.
+func Fetch(ctx context.Context, now time.Time, lat, lon float64, opts Options) ([3]string, bool, error) {
 	l, err := lookupAt(ctx, now, lat, lon, opts)
 	if err != nil {
 		return [3]string{}, false, err

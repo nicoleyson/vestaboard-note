@@ -94,7 +94,7 @@ func TestFetch_rowLengths(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(t.Context(), 37.7, -122.4)
+	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestFetch_beforeRise_labelIsSunrise(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(t.Context(), 37.7, -122.4)
+	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestFetch_betweenRiseAndSet_labelIsSunset(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(t.Context(), 37.7, -122.4)
+	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestFetch_afterSet_fetchesTomorrowSunrise(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(t.Context(), 37.7, -122.4)
+	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}

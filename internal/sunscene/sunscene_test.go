@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 
@@ -162,7 +163,7 @@ func TestFetch_duringDay_returnsDayScene(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	lines, err := Fetch(t.Context(), 37.7, -122.4)
+	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -181,7 +182,7 @@ func TestFetch_apiError_returnsError(t *testing.T) {
 	restore := patchURL(srv)
 	defer restore()
 
-	_, err := Fetch(t.Context(), 37.7, -122.4)
+	_, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error when sunapi returns HTTP 500")
 	}

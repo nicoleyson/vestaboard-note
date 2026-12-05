@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCleanArtistName(t *testing.T) {
@@ -233,7 +234,7 @@ func TestFetch_rowLengths(t *testing.T) {
 	wmoURL = wmoSrv.URL
 	defer func() { wmoURL = oldWMO }()
 
-	lines, err := Fetch(t.Context(), "user", "token", 37.7, -122.4)
+	lines, err := Fetch(t.Context(), time.Now(), "user", "token", 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -269,7 +270,7 @@ func TestFetch_emptyCollection_returnsError(t *testing.T) {
 	wmoURL = wmoSrv.URL
 	defer func() { wmoURL = oldWMO }()
 
-	_, err := Fetch(t.Context(), "user", "token", 37.7, -122.4)
+	_, err := Fetch(t.Context(), time.Now(), "user", "token", 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error for empty collection")
 	}

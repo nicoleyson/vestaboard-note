@@ -118,7 +118,7 @@ func conditionFromMetar(cover, rawOb string) condition {
 
 // Fetch returns current conditions at the weather station nearest
 // lat/lon.
-func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
+func Fetch(ctx context.Context, now time.Time, lat, lon float64) ([3]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 
@@ -153,5 +153,5 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 	}
 
 	cond := conditionFromMetar(obs.Cover, obs.RawOb)
-	return layout.Card(cond.color, fmt.Sprintf("%.0f%s %s", temp, unit, time.Now().Format("1/2")), cond.desc), nil
+	return layout.Card(cond.color, fmt.Sprintf("%.0f%s %s", temp, unit, now.Format("1/2")), cond.desc), nil
 }

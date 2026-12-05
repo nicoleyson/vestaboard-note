@@ -76,7 +76,7 @@ func TestFetchAt(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fakeAPIs(t, tt.country, data)
-			lines, trivial, err := fetchAt(t.Context(), day(tt.now), 1, 1, tt.opts)
+			lines, trivial, err := Fetch(t.Context(), day(tt.now), 1, 1, tt.opts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +95,7 @@ func TestFetchAt(t *testing.T) {
 
 func TestFetchAtNoHolidaysLeft(t *testing.T) {
 	fakeAPIs(t, "us", map[int][]nagerHoliday{2026: {}})
-	lines, trivial, err := fetchAt(t.Context(), day("2026-12-30"), 1, 1, Options{})
+	lines, trivial, err := Fetch(t.Context(), day("2026-12-30"), 1, 1, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,13 +107,13 @@ func TestFetchAtNoHolidaysLeft(t *testing.T) {
 func TestFetchAtErrors(t *testing.T) {
 	t.Run("no country", func(t *testing.T) {
 		fakeAPIs(t, "", nil)
-		if _, _, err := fetchAt(t.Context(), day("2026-05-05"), 1, 1, Options{}); err == nil {
+		if _, _, err := Fetch(t.Context(), day("2026-05-05"), 1, 1, Options{}); err == nil {
 			t.Error("expected error")
 		}
 	})
 	t.Run("holiday API down", func(t *testing.T) {
 		fakeAPIs(t, "us", nil)
-		if _, _, err := fetchAt(t.Context(), day("2026-05-05"), 1, 1, Options{}); err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+		if _, _, err := Fetch(t.Context(), day("2026-05-05"), 1, 1, Options{}); err == nil || !strings.Contains(err.Error(), "HTTP 404") {
 			t.Errorf("err = %v", err)
 		}
 	})

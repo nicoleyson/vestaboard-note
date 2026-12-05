@@ -157,7 +157,7 @@ func withHolidays(t *testing.T, lines [3]string, trivial bool, err error) *int {
 	t.Helper()
 	calls := new(int)
 	orig := holidays
-	holidays = &holidayCache{fetch: func(context.Context, float64, float64, holiday.Options) ([3]string, bool, error) {
+	holidays = &holidayCache{fetch: func(context.Context, time.Time, float64, float64, holiday.Options) ([3]string, bool, error) {
 		*calls++
 		return lines, trivial, err
 	}}

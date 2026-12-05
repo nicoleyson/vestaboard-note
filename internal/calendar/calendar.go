@@ -70,11 +70,10 @@ func fetchFeed(ctx context.Context, feedURL string) ([]event, error) {
 }
 
 // Fetch returns the next upcoming event across all iCal feeds in urls.
-func Fetch(ctx context.Context, urls []string) ([3]string, error) {
+func Fetch(ctx context.Context, now time.Time, urls []string) ([3]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	seen := map[string]bool{}
-	now := time.Now()
 	// startOfDay is midnight local time today — all-day iCal events arrive as
 	// midnight UTC, which is already "in the past" for any timezone west of UTC.
 	// Including events that start on or after the beginning of the local day
