@@ -112,10 +112,9 @@ func (s *jobScheduler) due(now time.Time) []scheduleEntry {
 func runDaemon(cfg config) {
 	loc := time.Local
 	if cfg.Timezone != "" {
+		// An invalid timezone was already reported by config validation.
 		if l, err := time.LoadLocation(cfg.Timezone); err == nil {
 			loc = l
-		} else {
-			log.Printf("daemon: unknown timezone %q, falling back to local: %v", cfg.Timezone, err)
 		}
 	}
 

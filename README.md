@@ -74,6 +74,8 @@ Or use cron if you prefer — see [Scheduling with cron](#scheduling-with-cron) 
 
 Every board subcommand accepts `-h` for its usage. Unknown flags and unexpected arguments are rejected with exit code 2, and the daemon logs and skips any scheduled job whose `args` do not parse.
 
+Unknown keys in `config.yaml` (usually typos, such as `ical_url` for `ical_urls`), malformed observance dates, and invalid timezones are reported as warnings on every run; the rest of the config still applies.
+
 ---
 
 ## Daemon

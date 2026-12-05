@@ -55,7 +55,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		if len(rest) > 0 {
 			return fmt.Errorf("%s takes no arguments", name)
 		}
-		cfg, err := loadConfig(configPath())
+		cfg, err := loadConfigReporting(stderr)
 		if err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	cfg, err := loadConfig(configPath())
+	cfg, err := loadConfigReporting(stderr)
 	if err != nil {
 		return err
 	}
@@ -108,6 +108,15 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "[%s]\n[%s]\n[%s]\n", lines[0], lines[1], lines[2])
 	return nil
+}
+
+// loadConfigReporting loads the config and prints any warnings to w.
+func loadConfigReporting(w io.Writer) (config, error) {
+	cfg, warnings, err := loadConfig(configPath())
+	for _, msg := range warnings {
+		fmt.Fprintf(w, "warning: config: %s\n", msg)
+	}
+	return cfg, err
 }
 
 func logInvocation(w io.Writer, cmd string, cfg config) {

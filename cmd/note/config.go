@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -61,15 +63,59 @@ func configPath() string {
 	return "config.yaml"
 }
 
-func loadConfig(path string) (config, error) {
+// loadConfig reads the config file. Problems that leave the rest of the
+// file usable, such as unknown keys (usually typos) or malformed dates, are
+// returned as warnings rather than errors so a running daemon is not taken
+// down by a config edit.
+func loadConfig(path string) (cfg config, warnings []string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return config{}, fmt.Errorf("open config: %w", err)
+		return config{}, nil, fmt.Errorf("open config: %w", err)
 	}
 	defer f.Close()
-	var cfg config
-	if err := yaml.NewDecoder(f).Decode(&cfg); err != nil {
-		return config{}, fmt.Errorf("parse config: %w", err)
+
+	dec := yaml.NewDecoder(f)
+	dec.KnownFields(true)
+	if err := dec.Decode(&cfg); err != nil {
+		// yaml.v3 decodes everything it can before reporting a TypeError,
+		// which is also how it reports unknown keys.
+		var terr *yaml.TypeError
+		if !errors.As(err, &terr) {
+			return config{}, nil, fmt.Errorf("parse config: %w", err)
+		}
+		for _, msg := range terr.Errors {
+			warnings = append(warnings, path+": "+msg)
+		}
 	}
-	return cfg, nil
+	return cfg, append(warnings, cfg.validate()...), nil
+}
+
+// validate reports values that would silently never take effect.
+func (c config) validate() []string {
+	var warnings []string
+	if c.Timezone != "" {
+		if _, err := time.LoadLocation(c.Timezone); err != nil {
+			warnings = append(warnings, fmt.Sprintf("timezone %q: %v; using local time", c.Timezone, err))
+		}
+	}
+	for i, o := range c.HolidayObservances {
+		if !validObservanceDate(o.Date) {
+			warnings = append(warnings, fmt.Sprintf("holiday_observances[%d] %q: date %q is not MM-DD or YYYY-MM-DD", i, o.Name, o.Date))
+		}
+	}
+	for i, e := range c.Countdowns {
+		if e.Date.IsZero() {
+			warnings = append(warnings, fmt.Sprintf("countdowns[%d] %q: missing date", i, e.Label))
+		}
+	}
+	return warnings
+}
+
+func validObservanceDate(s string) bool {
+	if _, err := time.Parse(time.DateOnly, s); err == nil {
+		return true
+	}
+	// Parse MM-DD against a leap year so 02-29 is accepted.
+	_, err := time.Parse(time.DateOnly, "2024-"+s)
+	return err == nil && len(s) == len("01-02")
 }

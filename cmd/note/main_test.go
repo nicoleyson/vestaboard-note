@@ -310,16 +310,74 @@ func TestLoadConfig(t *testing.T) {
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := loadConfig(path)
-	if err != nil {
-		t.Fatal(err)
+	cfg, warnings, err := loadConfig(path)
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("err=%v warnings=%v", err, warnings)
 	}
 	if cfg.Token != "abc" || cfg.Lat != 40.7 || len(cfg.Schedule) != 1 {
 		t.Errorf("cfg = %+v", cfg)
 	}
-	if _, err := loadConfig(filepath.Join(t.TempDir(), "missing.yaml")); err == nil {
+	if _, _, err := loadConfig(filepath.Join(t.TempDir(), "missing.yaml")); err == nil {
 		t.Error("expected error for missing file")
 	}
+}
+
+func TestLoadConfigWarnsButKeepsGoodValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := `token: abc
+ical_url: https://example.com/cal.ics
+timezone: Mars/Olympus
+holiday_observances:
+  - name: OK
+    date: "06-14"
+  - name: LEAP
+    date: "02-29"
+  - name: ONCE
+    date: "2027-08-21"
+  - name: TYPO
+    date: "6-14"
+  - name: BAD
+    date: "13-01"
+`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, warnings, err := loadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Token != "abc" || len(cfg.HolidayObservances) != 5 {
+		t.Errorf("known fields not decoded: %+v", cfg)
+	}
+	got := strings.Join(warnings, "\n")
+	for _, want := range []string{"field ical_url not found", `timezone "Mars/Olympus"`, `"TYPO"`, `"BAD"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("warnings missing %q:\n%s", want, got)
+		}
+	}
+	for _, unwanted := range []string{`"OK"`, `"LEAP"`, `"ONCE"`} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("unexpected warning for %s:\n%s", unwanted, got)
+		}
+	}
+}
+
+func TestExampleConfigIsClean(t *testing.T) {
+	_, warnings, err := loadConfig("../../config.yaml.example")
+	if err != nil || len(warnings) != 0 {
+		t.Errorf("err=%v warnings=%v", err, warnings)
+	}
+	valid, err := validEntries(must(loadConfig("../../config.yaml.example")).Schedule)
+	if err != nil || len(valid) == 0 {
+		t.Errorf("example schedule: %d valid, err=%v", len(valid), err)
+	}
+}
+
+func must(cfg config, _ []string, err error) config {
+	if err != nil {
+		panic(err)
+	}
+	return cfg
 }
 
 func TestRunUsageErrors(t *testing.T) {
