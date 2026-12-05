@@ -6,10 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
 	ics "github.com/arran4/golang-ical"
+
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -19,15 +22,26 @@ type event struct {
 	summary string
 }
 
-func fetchURL(ctx context.Context, url string, client *http.Client) ([]event, error) {
-	resp, err := client.Get(url)
+// fetchFeed downloads and parses one iCal feed. Errors never include the
+// URL: private iCal URLs embed a secret token and errors end up in logs.
+func fetchFeed(ctx context.Context, feedURL string) ([]event, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feedURL, nil)
 	if err != nil {
+		return nil, errors.New("invalid URL")
+	}
+	req.Header.Set("User-Agent", httpjson.UserAgent)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
+		}
 		return nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("calendar fetch %s returned HTTP %d", url, resp.StatusCode)
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
 	cal, err := ics.ParseCalendar(resp.Body)
@@ -57,7 +71,8 @@ func fetchURL(ctx context.Context, url string, client *http.Client) ([]event, er
 
 // Fetch returns the next upcoming event across all iCal feeds in urls.
 func Fetch(ctx context.Context, urls []string) ([3]string, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	seen := map[string]bool{}
 	now := time.Now()
 	// startOfDay is midnight local time today — all-day iCal events arrive as
@@ -70,10 +85,10 @@ func Fetch(ctx context.Context, urls []string) ([3]string, error) {
 
 	var fetchErrs []error
 	var upcoming []event
-	for _, url := range urls {
-		events, err := fetchURL(ctx, url, client)
+	for i, feedURL := range urls {
+		events, err := fetchFeed(ctx, feedURL)
 		if err != nil {
-			fetchErrs = append(fetchErrs, err)
+			fetchErrs = append(fetchErrs, fmt.Errorf("feed %d: %w", i+1, err))
 			continue
 		}
 		for _, e := range events {

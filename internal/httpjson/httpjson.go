@@ -34,6 +34,11 @@ func (e *StatusError) Error() string {
 
 // Get fetches url and decodes the JSON response body into target.
 func Get(ctx context.Context, url string, target any) error {
+	return GetWithHeader(ctx, url, nil, target)
+}
+
+// GetWithHeader is Get with extra request headers, e.g. Authorization.
+func GetWithHeader(ctx context.Context, url string, header http.Header, target any) error {
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, DefaultTimeout)
@@ -42,6 +47,9 @@ func Get(ctx context.Context, url string, target any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
+	}
+	for k, v := range header {
+		req.Header[k] = v
 	}
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Accept", "application/json")

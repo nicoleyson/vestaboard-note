@@ -3,13 +3,14 @@ package discogs
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math/rand"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -41,58 +42,33 @@ type record struct {
 }
 
 func fetchCollection(ctx context.Context, username, token string) ([]record, error) {
-	client := &http.Client{Timeout: 60 * time.Second}
+	auth := http.Header{"Authorization": {"Discogs token=" + token}}
 	var records []record
-	page := 1
-	for {
+	for page := 1; ; page++ {
 		url := fmt.Sprintf("%s/users/%s/collection/folders/0/releases?per_page=100&page=%d", apiBase, username, page)
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if err != nil {
-			cancel()
-			return nil, err
-		}
-		req.Header.Set("Authorization", "Discogs token="+token)
-		req.Header.Set("User-Agent", "vestaboard-note/1.0 +https://github.com/nicoleyson/vestaboard-note")
-
-		resp, err := client.Do(req)
+		var pg collectionPage
+		err := httpjson.GetWithHeader(ctx, url, auth, &pg)
 		cancel()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("discogs collection page %d: %w", page, err)
 		}
-
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			return nil, fmt.Errorf("discogs API returned %d", resp.StatusCode)
-		}
-
-		var pg collectionPage
-		err = json.NewDecoder(resp.Body).Decode(&pg)
-		resp.Body.Close()
-		if err != nil {
-			return nil, err
-		}
-
 		for _, rel := range pg.Releases {
 			info := rel.BasicInformation
 			artist := ""
 			if len(info.Artists) > 0 {
 				artist = cleanArtistName(info.Artists[0].Name)
 			}
-			tags := append(info.Styles, info.Genres...)
 			records = append(records, record{
 				artist: artist,
 				title:  info.Title,
-				styles: tags,
+				styles: slices.Concat(info.Styles, info.Genres),
 			})
 		}
-
 		if page >= pg.Pagination.Pages {
-			break
+			return records, nil
 		}
-		page++
 	}
-	return records, nil
 }
 
 func cleanArtistName(name string) string {
@@ -182,30 +158,13 @@ func Fetch(ctx context.Context, username, token string, lat, lon float64) ([3]st
 
 func fetchWMO(ctx context.Context, lat, lon float64) (int, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=weather_code", wmoURL, lat, lon)
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return 0, err
-	}
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("open-meteo wmo status %d", resp.StatusCode)
-	}
-
 	var data struct {
 		Current struct {
 			WeatherCode int `json:"weather_code"`
 		} `json:"current"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return 0, err
+	if err := httpjson.Get(ctx, url, &data); err != nil {
+		return 0, fmt.Errorf("open-meteo weather code: %w", err)
 	}
 	return data.Current.WeatherCode, nil
 }

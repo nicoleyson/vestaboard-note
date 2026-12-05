@@ -227,3 +227,25 @@ func TestFetch_oneURLFailsOneSucceeds_showsEvent(t *testing.T) {
 		t.Errorf("expected TEAM MEETING in output, got: %v", lines)
 	}
 }
+
+func TestFetch_errorsDoNotLeakFeedURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "nope", http.StatusForbidden)
+	}))
+	defer srv.Close()
+	secret := srv.URL + "/private-SECRETTOKEN/basic.ics"
+	dead := "http://127.0.0.1:1/private-OTHERSECRET/basic.ics"
+
+	_, err := Fetch(t.Context(), []string{secret, dead})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	for _, leak := range []string{"SECRETTOKEN", "OTHERSECRET", "basic.ics"} {
+		if strings.Contains(err.Error(), leak) {
+			t.Errorf("error leaks %q: %v", leak, err)
+		}
+	}
+	if !strings.Contains(err.Error(), "feed 1: HTTP 403") {
+		t.Errorf("err = %v, want feed number and status", err)
+	}
+}

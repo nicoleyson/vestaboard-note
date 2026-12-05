@@ -14,6 +14,12 @@ func TestGet(t *testing.T) {
 			t.Errorf("User-Agent = %q", r.Header.Get("User-Agent"))
 		}
 		switch r.URL.Path {
+		case "/auth":
+			if r.Header.Get("Authorization") != "secret" {
+				http.Error(w, "denied", http.StatusUnauthorized)
+				return
+			}
+			w.Write([]byte(`{"n":7}`))
 		case "/ok":
 			w.Write([]byte(`{"n":42}`))
 		case "/bad":
@@ -28,6 +34,9 @@ func TestGet(t *testing.T) {
 	var v struct{ N int }
 	if err := Get(ctx, srv.URL+"/ok", &v); err != nil || v.N != 42 {
 		t.Errorf("ok: v=%+v err=%v", v, err)
+	}
+	if err := GetWithHeader(ctx, srv.URL+"/auth", http.Header{"Authorization": {"secret"}}, &v); err != nil || v.N != 7 {
+		t.Errorf("auth: v=%+v err=%v", v, err)
 	}
 	if err := Get(ctx, srv.URL+"/bad", &v); err == nil {
 		t.Error("bad json: expected error")
