@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,64 +50,70 @@ func nearestStation(ctx context.Context, lat, lon float64) (string, error) {
 	return "", fmt.Errorf("no metar station found near %.4f,%.4f", lat, lon)
 }
 
+// dist is a squared equirectangular distance in degrees, good enough to
+// rank nearby stations. Longitude is scaled by latitude so stations to the
+// east and west are not favored away from the equator.
 func dist(lat1, lon1, lat2, lon2 float64) float64 {
 	dlat := lat1 - lat2
-	dlon := lon1 - lon2
+	dlon := (lon1 - lon2) * math.Cos(lat1*math.Pi/180)
 	return dlat*dlat + dlon*dlon
 }
 
-func descFromMetar(cover, rawOb string) string {
-	raw := strings.ToUpper(rawOb)
-	switch {
-	case strings.Contains(raw, " TS"):
-		return "THUNDERSTORM"
-	case strings.Contains(raw, " FZRA") || strings.Contains(raw, " FZDZ"):
-		return "FREEZING RAIN"
-	case strings.Contains(raw, " BLSN") || strings.Contains(raw, " BLIZZARD"):
-		return "BLIZZARD"
-	case strings.Contains(raw, " RASN") || strings.Contains(raw, " SNRA"):
-		return "RAIN AND SNOW"
-	case strings.Contains(raw, " SN") || strings.Contains(raw, " SG") || strings.Contains(raw, " PL"):
-		return "SNOW"
-	case strings.Contains(raw, " SHRA"):
-		return "SHOWERS"
-	case strings.Contains(raw, " RA") || strings.Contains(raw, " DZ"):
-		return "RAIN"
-	case strings.Contains(raw, " FG") || strings.Contains(raw, " BR") || strings.Contains(raw, " HZ"):
-		return "FOG"
-	}
-	switch cover {
-	case "OVC":
-		return "OVERCAST"
-	case "BKN":
-		return "CLOUDY"
-	case "SCT":
-		return "PARTLY CLOUDY"
-	case "FEW":
-		return "MOSTLY CLEAR"
-	default:
-		return "CLEAR"
-	}
+// condition is a weather description and the tile color shown with it.
+type condition struct {
+	desc  string
+	color int
 }
 
-func colorForDesc(desc string) int {
-	d := strings.ToUpper(desc)
-	switch {
-	case strings.Contains(d, "THUNDER"):
-		return 68
-	case strings.Contains(d, "SNOW") || strings.Contains(d, "ICE") || strings.Contains(d, "BLIZZARD") || strings.Contains(d, "FREEZ"):
-		return 69
-	case strings.Contains(d, "RAIN") || strings.Contains(d, "DRIZZLE") || strings.Contains(d, "SHOWER"):
-		return 67
-	case strings.Contains(d, "FOG"):
-		return 69
-	case strings.Contains(d, "CLOUD") || strings.Contains(d, "OVERCAST"):
-		return 69
-	case strings.Contains(d, "CLEAR") || strings.Contains(d, "SUNNY") || strings.Contains(d, "FAIR"):
-		return 65
-	default:
-		return 64
+// phenomena maps METAR present-weather codes to conditions, in priority
+// order. A group matches when it starts with one of the codes once its
+// intensity (+/-) and vicinity (VC) markers are removed.
+var phenomena = []struct {
+	codes []string
+	cond  condition
+}{
+	{[]string{"TS"}, condition{"THUNDERSTORM", 68}},
+	{[]string{"FZRA", "FZDZ"}, condition{"FREEZING RAIN", 69}},
+	{[]string{"BLSN"}, condition{"BLIZZARD", 69}},
+	{[]string{"RASN", "SNRA"}, condition{"RAIN AND SNOW", 69}},
+	{[]string{"SN", "SHSN", "SG", "PL"}, condition{"SNOW", 69}},
+	{[]string{"SHRA"}, condition{"SHOWERS", 67}},
+	{[]string{"RA", "DZ"}, condition{"RAIN", 67}},
+	{[]string{"FG", "BR", "HZ"}, condition{"FOG", 69}},
+}
+
+var cloudCover = map[string]condition{
+	"OVC": {"OVERCAST", 69},
+	"BKN": {"CLOUDY", 69},
+	"SCT": {"PARTLY CLOUDY", 69},
+	"FEW": {"MOSTLY CLEAR", 65},
+}
+
+var clearSky = condition{"CLEAR", 65}
+
+// conditionFromMetar describes a METAR observation, preferring present
+// weather (rain, snow, ...) over cloud cover.
+func conditionFromMetar(cover, rawOb string) condition {
+	body, _, _ := strings.Cut(strings.ToUpper(rawOb), " RMK")
+	groups := strings.Fields(body)
+	if len(groups) > 0 {
+		groups = groups[1:] // station identifier
 	}
+	for i, g := range groups {
+		g = strings.TrimLeft(g, "+-")
+		groups[i] = strings.TrimPrefix(g, "VC")
+	}
+	for _, p := range phenomena {
+		for _, g := range groups {
+			if slices.ContainsFunc(p.codes, func(code string) bool { return strings.HasPrefix(g, code) }) {
+				return p.cond
+			}
+		}
+	}
+	if c, ok := cloudCover[cover]; ok {
+		return c
+	}
+	return clearSky
 }
 
 // Fetch returns current conditions at the weather station nearest
@@ -145,13 +152,8 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 		unit = "C"
 	}
 
-	desc := descFromMetar(obs.Cover, obs.RawOb)
-	color := colorForDesc(desc)
-	now := time.Now()
-
-	return [3]string{
-		layout.ColorRow(color),
-		layout.Center(fmt.Sprintf("%.0f%s %s", temp, unit, now.Format("1/2")), layout.Cols),
-		layout.Center(desc, layout.Cols),
-	}, nil
+	cond := conditionFromMetar(obs.Cover, obs.RawOb)
+	lines := layout.Centered("", fmt.Sprintf("%.0f%s %s", temp, unit, time.Now().Format("1/2")), cond.desc)
+	lines[0] = layout.ColorRow(cond.color)
+	return lines, nil
 }

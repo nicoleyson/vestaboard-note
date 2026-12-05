@@ -9,56 +9,40 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/geo"
 )
 
-func TestDescFromMetar(t *testing.T) {
+func TestConditionFromMetar(t *testing.T) {
 	tests := []struct {
-		cover string
-		rawOb string
-		want  string
+		cover, rawOb string
+		want         condition
 	}{
-		{"CLR", "KPDX 011234Z 10005KT CLR 25/10", "CLEAR"},
-		{"OVC", "KPDX 011234Z 10005KT OVC010", "OVERCAST"},
-		{"BKN", "KPDX 011234Z BKN020", "CLOUDY"},
-		{"SCT", "KPDX 011234Z SCT030", "PARTLY CLOUDY"},
-		{"FEW", "KPDX 011234Z FEW040", "MOSTLY CLEAR"},
-		{"OVC", "KPDX 011234Z 10005KT OVC010 RA", "RAIN"},
-		{"OVC", "KPDX 011234Z 10005KT OVC010 SN", "SNOW"},
-		{"OVC", "KPDX 011234Z FG OVC002", "FOG"},
-		{"OVC", "KPDX 011234Z TSRA OVC010", "THUNDERSTORM"},
-		{"OVC", "KPDX 011234Z FZRA OVC010", "FREEZING RAIN"},
-		{"OVC", "KPDX 011234Z BLSN OVC010", "BLIZZARD"},
-		{"OVC", "KPDX 011234Z SHRA OVC015", "SHOWERS"},
-		{"OVC", "KPDX 011234Z RASN OVC010", "RAIN AND SNOW"},
+		{"CLR", "KPDX 011234Z 10005KT CLR 25/10", condition{"CLEAR", 65}},
+		{"", "KPDX 011234Z 10005KT 25/10", condition{"CLEAR", 65}},
+		{"OVC", "KPDX 011234Z 10005KT OVC010", condition{"OVERCAST", 69}},
+		{"BKN", "KPDX 011234Z BKN020", condition{"CLOUDY", 69}},
+		{"SCT", "KPDX 011234Z SCT030", condition{"PARTLY CLOUDY", 69}},
+		{"FEW", "KPDX 011234Z FEW040", condition{"MOSTLY CLEAR", 65}},
+		{"OVC", "KPDX 011234Z 10005KT OVC010 RA", condition{"RAIN", 67}},
+		{"OVC", "KPDX 011234Z 10005KT -RA OVC010", condition{"RAIN", 67}},
+		{"OVC", "KPDX 011234Z 10005KT +RA OVC010", condition{"RAIN", 67}},
+		{"OVC", "KPDX 011234Z 10005KT -DZ OVC010", condition{"RAIN", 67}},
+		{"OVC", "KPDX 011234Z 10005KT SN OVC010", condition{"SNOW", 69}},
+		{"OVC", "KPDX 011234Z 10005KT -SN OVC010", condition{"SNOW", 69}},
+		{"OVC", "KPDX 011234Z 10005KT -SHSN OVC010", condition{"SNOW", 69}},
+		{"OVC", "KPDX 011234Z FG OVC002", condition{"FOG", 69}},
+		{"OVC", "KPDX 011234Z TSRA OVC010", condition{"THUNDERSTORM", 68}},
+		{"OVC", "KPDX 011234Z -TSRA OVC010", condition{"THUNDERSTORM", 68}},
+		{"OVC", "KPDX 011234Z VCTS OVC010", condition{"THUNDERSTORM", 68}},
+		{"OVC", "KPDX 011234Z FZRA OVC010", condition{"FREEZING RAIN", 69}},
+		{"OVC", "KPDX 011234Z BLSN OVC010", condition{"BLIZZARD", 69}},
+		{"OVC", "KPDX 011234Z SHRA OVC015", condition{"SHOWERS", 67}},
+		{"OVC", "KPDX 011234Z VCSH OVC015", condition{"OVERCAST", 69}},
+		{"OVC", "KPDX 011234Z RASN OVC010", condition{"RAIN AND SNOW", 69}},
+		// Remarks and the station ID are not present weather.
+		{"BKN", "KPDX 011234Z BKN020 RMK AO2 RAB15E30", condition{"CLOUDY", 69}},
+		{"FEW", "SNBR 011234Z FEW040", condition{"MOSTLY CLEAR", 65}},
 	}
 	for _, tt := range tests {
-		got := descFromMetar(tt.cover, tt.rawOb)
-		if got != tt.want {
-			t.Errorf("descFromMetar(%q, %q) = %q, want %q", tt.cover, tt.rawOb, got, tt.want)
-		}
-	}
-}
-
-func TestColorForDesc(t *testing.T) {
-	tests := []struct {
-		desc string
-		want int
-	}{
-		{"CLEAR", 65},
-		{"MOSTLY CLEAR", 65},
-		{"CLOUDY", 69},
-		{"OVERCAST", 69},
-		{"RAIN", 67},
-		{"SHOWERS", 67},
-		{"DRIZZLE", 67},
-		{"SNOW", 69},
-		{"FREEZING RAIN", 69},
-		{"BLIZZARD", 69},
-		{"FOG", 69},
-		{"THUNDERSTORM", 68},
-	}
-	for _, tt := range tests {
-		got := colorForDesc(tt.desc)
-		if got != tt.want {
-			t.Errorf("colorForDesc(%q) = %d, want %d", tt.desc, got, tt.want)
+		if got := conditionFromMetar(tt.cover, tt.rawOb); got != tt.want {
+			t.Errorf("conditionFromMetar(%q, %q) = %v, want %v", tt.cover, tt.rawOb, got, tt.want)
 		}
 	}
 }
@@ -89,12 +73,16 @@ func TestIsFahrenheitCountry(t *testing.T) {
 }
 
 func TestDist(t *testing.T) {
-	d := dist(0, 0, 3, 4)
-	if d != 25 {
-		t.Errorf("dist(0,0,3,4) = %f, want 25", d)
+	if d := dist(0, 0, 3, 4); d != 25 {
+		t.Errorf("dist(0,0,3,4) = %f, want 25 at the equator", d)
 	}
 	if dist(1, 1, 1, 1) != 0 {
 		t.Errorf("dist of same point should be 0")
+	}
+	// At 60°N a degree of longitude is half a degree of latitude, so a
+	// station 1.5° east is nearer than one 1° north.
+	if east, north := dist(60, 0, 60, 1.5), dist(60, 0, 61, 0); east >= north {
+		t.Errorf("east=%f north=%f: longitude not scaled by latitude", east, north)
 	}
 }
 
