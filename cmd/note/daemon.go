@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"strings"
 	"time"
@@ -38,13 +39,20 @@ func validEntries(schedule []scheduleEntry) ([]scheduleEntry, error) {
 	)
 	for i, e := range schedule {
 		var err error
-		switch _, known := lookupCommand(e.Command); {
+		cmd, known := lookupCommand(e.Command)
+		switch {
 		case !known:
 			err = fmt.Errorf("schedule[%d]: unknown command %q", i, e.Command)
 		case e.Hour < 0 || e.Hour > 23 || e.Minute < 0 || e.Minute > 59:
 			err = fmt.Errorf("schedule[%d] %s: invalid time %02d:%02d", i, e.Command, e.Hour, e.Minute)
-		case e.RepeatMinutes > 0 && e.UntilHour < e.Hour:
-			err = fmt.Errorf("schedule[%d] %s: until_hour %d before hour %d", i, e.Command, e.UntilHour, e.Hour)
+		case e.RepeatMinutes < 0 || e.RepeatMinutes > 60:
+			err = fmt.Errorf("schedule[%d] %s: repeat_minutes %d out of range 0-60", i, e.Command, e.RepeatMinutes)
+		case e.RepeatMinutes > 0 && (e.UntilHour < e.Hour || e.UntilHour > 23):
+			err = fmt.Errorf("schedule[%d] %s: until_hour %d must be between hour %d and 23", i, e.Command, e.UntilHour, e.Hour)
+		default:
+			if _, perr := parseArgs(cmd, e.Args, io.Discard); perr != nil {
+				err = fmt.Errorf("schedule[%d] %s: args %q: %w", i, e.Command, e.Args, perr)
+			}
 		}
 		if err != nil {
 			errs = append(errs, err)
@@ -160,8 +168,13 @@ func runJob(job scheduleEntry, cfg config, now time.Time) bool {
 		log.Printf("daemon: unknown command %q", job.Command)
 		return false
 	}
+	opts, err := parseArgs(cmd, job.Args, io.Discard)
+	if err != nil {
+		log.Printf("daemon: %s: %v", name, err)
+		return false
+	}
 	log.Printf("daemon: running %s", name)
-	lines, overridden, err := produce(cmd, cfg, job.Args, now)
+	lines, overridden, err := produce(cmd, cfg, opts, now)
 	if err != nil {
 		log.Printf("daemon: %v", err)
 		return false

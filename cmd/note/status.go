@@ -16,7 +16,7 @@ func runStatus(w io.Writer, cfg config, now time.Time) {
 			fmt.Fprintf(w, "  %-12s skipped (%v)\n", cmd.name, err)
 			continue
 		}
-		out, err := cmd.run(cfg, nil, now)
+		out, err := cmd.run(cfg, "", now)
 		printLines(w, cmd.name, out.lines, err)
 	}
 }

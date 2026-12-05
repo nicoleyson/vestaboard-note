@@ -72,6 +72,8 @@ Or use cron if you prefer — see [Scheduling with cron](#scheduling-with-cron) 
 ./note holiday --skip-trivial   # only sends on actual holidays
 ```
 
+Every board subcommand accepts `-h` for its usage. Unknown flags and unexpected arguments are rejected with exit code 2, and the daemon logs and skips any scheduled job whose `args` do not parse.
+
 ---
 
 ## Daemon

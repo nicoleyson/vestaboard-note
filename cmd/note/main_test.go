@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"errors"
+	"flag"
+	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,7 +39,7 @@ func TestValidEntriesDropsBadJobs(t *testing.T) {
 	if len(valid) != 1 || valid[0].Command != "clock" {
 		t.Errorf("valid = %+v, want only the first clock job", valid)
 	}
-	for _, want := range []string{`unknown command "nope"`, "invalid time 24:00", "until_hour 9 before hour 10"} {
+	for _, want := range []string{`unknown command "nope"`, "invalid time 24:00", "until_hour 9 must be between hour 10 and 23"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error %v missing %q", err, want)
 		}
@@ -146,7 +149,7 @@ func fakeCommand(out display, err error) boardCommand {
 	return boardCommand{
 		name:     "fake",
 		requires: noRequirements,
-		run:      func(config, []string, time.Time) (display, error) { return out, err },
+		run:      func(config, string, time.Time) (display, error) { return out, err },
 	}
 }
 
@@ -170,14 +173,14 @@ func TestProduce(t *testing.T) {
 
 	t.Run("passes lines through", func(t *testing.T) {
 		withHolidays(t, sign, true, nil)
-		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, nil, now)
+		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
 		if err != nil || overridden || lines != plain {
 			t.Errorf("got %v %v %v", lines, overridden, err)
 		}
 	})
 	t.Run("skips trivial with flag", func(t *testing.T) {
 		withHolidays(t, sign, true, nil)
-		_, _, err := produce(fakeCommand(display{lines: plain, trivial: true}, nil), cfg, []string{"--skip-trivial"}, now)
+		_, _, err := produce(fakeCommand(display{lines: plain, trivial: true}, nil), cfg, runOptions{skipTrivial: true}, now)
 		if !errors.Is(err, errSkipped) {
 			t.Errorf("err = %v, want errSkipped", err)
 		}
@@ -185,7 +188,7 @@ func TestProduce(t *testing.T) {
 	t.Run("holiday overrides", func(t *testing.T) {
 		calls := withHolidays(t, sign, false, nil)
 		for range 2 {
-			lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, nil, now)
+			lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
 			if err != nil || !overridden || lines != sign {
 				t.Errorf("got %v %v %v", lines, overridden, err)
 			}
@@ -196,7 +199,7 @@ func TestProduce(t *testing.T) {
 	})
 	t.Run("holiday lookup error ignored", func(t *testing.T) {
 		withHolidays(t, sign, false, errors.New("offline"))
-		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, nil, now)
+		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, runOptions{}, now)
 		if err != nil || overridden || lines != plain {
 			t.Errorf("got %v %v %v", lines, overridden, err)
 		}
@@ -204,22 +207,70 @@ func TestProduce(t *testing.T) {
 	t.Run("command error wrapped", func(t *testing.T) {
 		withHolidays(t, sign, true, nil)
 		boom := errors.New("boom")
-		if _, _, err := produce(fakeCommand(display{}, boom), cfg, nil, now); !errors.Is(err, boom) {
+		if _, _, err := produce(fakeCommand(display{}, boom), cfg, runOptions{}, now); !errors.Is(err, boom) {
 			t.Errorf("err = %v, want boom", err)
 		}
 	})
 	t.Run("missing requirement", func(t *testing.T) {
 		cmd, _ := lookupCommand("weather")
-		if _, _, err := produce(cmd, config{}, nil, now); err == nil {
+		if _, _, err := produce(cmd, config{}, runOptions{}, now); err == nil {
 			t.Error("expected error without location")
 		}
 	})
 }
 
-func TestPositionalArgs(t *testing.T) {
-	got := positionalArgs([]string{"--skip-trivial", "hearts", "-v"})
-	if !slices.Equal(got, []string{"hearts"}) {
-		t.Errorf("got %v", got)
+func TestParseArgs(t *testing.T) {
+	pattern, _ := lookupCommand("pattern")
+	rain, _ := lookupCommand("rain")
+	tests := []struct {
+		name    string
+		cmd     boardCommand
+		args    []string
+		want    runOptions
+		wantErr string
+	}{
+		{"none", rain, nil, runOptions{}, ""},
+		{"double dash", rain, []string{"--skip-trivial"}, runOptions{skipTrivial: true}, ""},
+		{"single dash", rain, []string{"-skip-trivial"}, runOptions{skipTrivial: true}, ""},
+		{"operand then flag", pattern, []string{"hearts", "--skip-trivial"}, runOptions{skipTrivial: true, operand: "hearts"}, ""},
+		{"flag then operand", pattern, []string{"--skip-trivial", "hearts"}, runOptions{skipTrivial: true, operand: "hearts"}, ""},
+		{"typo flag", rain, []string{"--skip-trivia"}, runOptions{}, "flag provided but not defined"},
+		{"operand not accepted", rain, []string{"extra"}, runOptions{}, `unexpected argument "extra"`},
+		{"two operands", pattern, []string{"hearts", "stripes"}, runOptions{}, `unexpected argument "stripes"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseArgs(tt.cmd, tt.args, io.Discard)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Errorf("err = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Errorf("got %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseArgsHelp(t *testing.T) {
+	pattern, _ := lookupCommand("pattern")
+	var out bytes.Buffer
+	if _, err := parseArgs(pattern, []string{"-h"}, &out); !errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("err = %v, want ErrHelp", err)
+	}
+	for _, want := range []string{"usage: note pattern [flags] [name]", "-skip-trivial"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("help missing %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestValidEntriesRejectsBadArgs(t *testing.T) {
+	_, err := validEntries([]scheduleEntry{{Command: "rain", Hour: 9, Args: []string{"--skip-trivia"}}})
+	if err == nil || !strings.Contains(err.Error(), "skip-trivia") {
+		t.Errorf("err = %v", err)
 	}
 }
 
@@ -283,6 +334,13 @@ func TestRunUsageErrors(t *testing.T) {
 	if err := run([]string{"weather"}, &out, &out); err == nil {
 		t.Error("expected missing-config error")
 	}
+	if err := run([]string{"pattern", "-h"}, &out, &out); err != nil {
+		t.Errorf("help should not need config: %v", err)
+	}
+	var uerr *usageError
+	if err := run([]string{"rain", "--skip-trivia"}, &out, &out); !errors.As(err, &uerr) {
+		t.Errorf("typo flag: err = %v, want usageError", err)
+	}
 }
 
 func TestStatusWithoutConfigSkipsNetworkCommands(t *testing.T) {
@@ -299,6 +357,8 @@ func TestStatusWithoutConfigSkipsNetworkCommands(t *testing.T) {
 }
 
 func TestRunBatchSendsSequentiallyWithGap(t *testing.T) {
+	log.SetOutput(io.Discard)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	t.Setenv("VESTABOARD_CONFIG", filepath.Join(t.TempDir(), "config.yaml"))
 	withHolidays(t, [3]string{}, true, nil)
 	var events []string

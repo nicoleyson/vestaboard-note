@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -15,7 +16,13 @@ import (
 var version = "dev"
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	err := run(os.Args[1:], os.Stdout, os.Stderr)
+	var uerr *usageError
+	switch {
+	case err == nil:
+	case errors.As(err, &uerr):
+		os.Exit(2) // already reported with usage text
+	default:
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
@@ -44,18 +51,20 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return runMovie(stdout, rest, now)
 	}
 
-	cfg, err := loadConfig(configPath())
-	if err != nil {
-		return err
-	}
-	logInvocation(stderr, name, cfg)
-
-	switch name {
-	case "status":
-		runStatus(stdout, cfg, now)
-		return nil
-	case "daemon":
-		runDaemon(cfg)
+	if name == "status" || name == "daemon" {
+		if len(rest) > 0 {
+			return fmt.Errorf("%s takes no arguments", name)
+		}
+		cfg, err := loadConfig(configPath())
+		if err != nil {
+			return err
+		}
+		logInvocation(stderr, name, cfg)
+		if name == "status" {
+			runStatus(stdout, cfg, now)
+		} else {
+			runDaemon(cfg)
+		}
 		return nil
 	}
 
@@ -63,6 +72,19 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if !ok {
 		return fmt.Errorf("unknown command %q\n%w", name, usage())
 	}
+	// Parse before loading config so -h and typos need no config file.
+	opts, err := parseArgs(cmd, rest, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cfg, err := loadConfig(configPath())
+	if err != nil {
+		return err
+	}
+	logInvocation(stderr, name, cfg)
 	if cfg.Token == "" {
 		return errors.New("token is required in config.yaml")
 	}
@@ -71,7 +93,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return nil
 	}
 
-	lines, overridden, err := produce(cmd, cfg, rest, now)
+	lines, overridden, err := produce(cmd, cfg, opts, now)
 	if errors.Is(err, errSkipped) {
 		return nil
 	}
