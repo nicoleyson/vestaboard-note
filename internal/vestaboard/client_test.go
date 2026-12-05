@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 )
 
 func TestCharCode(t *testing.T) {
@@ -103,21 +102,9 @@ func TestSendLines_success(t *testing.T) {
 	defer func() { baseURL = old }()
 
 	c := New("test-token")
-	c.lastSent = time.Time{}
 	lines := [3]string{"HELLO", "WORLD", "12345"}
 	if err := c.SendLines(t.Context(), lines); err != nil {
 		t.Fatalf("SendLines error: %v", err)
-	}
-}
-
-func TestSendLines_rateLimitError(t *testing.T) {
-	c := New("test-token")
-	c.lastSent = time.Now()
-
-	lines := [3]string{"A", "B", "C"}
-	err := c.SendLines(t.Context(), lines)
-	if err == nil {
-		t.Error("expected rate limit error when called immediately after lastSent")
 	}
 }
 
@@ -132,7 +119,6 @@ func TestSendLines_non2xxReturnsError(t *testing.T) {
 	defer func() { baseURL = old }()
 
 	c := New("bad-token")
-	c.lastSent = time.Time{}
 	lines := [3]string{"A", "B", "C"}
 	err := c.SendLines(t.Context(), lines)
 	if err == nil {
@@ -140,24 +126,22 @@ func TestSendLines_non2xxReturnsError(t *testing.T) {
 	}
 }
 
-func TestSendLines_setsLastSentOnSuccess(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	old := baseURL
-	baseURL = srv.URL
-	defer func() { baseURL = old }()
-
-	c := New("test-token")
-	c.lastSent = time.Time{}
-	before := time.Now()
-	lines := [3]string{"A", "B", "C"}
-	if err := c.SendLines(t.Context(), lines); err != nil {
-		t.Fatalf("SendLines error: %v", err)
+func TestCharCodeTable(t *testing.T) {
+	want := map[rune]int{
+		' ': 0, '0': 36, '!': 37, '@': 38, '#': 39, '$': 40, '(': 41, ')': 42,
+		'-': 44, '+': 46, '&': 47, '=': 48, ';': 49, ':': 50, '\'': 52, '"': 53,
+		'%': 54, ',': 55, '.': 56, '/': 59, '?': 60, '°': 0, '_': 0, '~': 0, 'é': 0,
 	}
-	if c.lastSent.Before(before) {
-		t.Error("lastSent should be updated after successful send")
+	for r := 'A'; r <= 'Z'; r++ {
+		want[r] = int(r-'A') + 1
+		want[r+('a'-'A')] = int(r-'A') + 1
+	}
+	for r := '1'; r <= '9'; r++ {
+		want[r] = int(r-'1') + 27
+	}
+	for r, code := range want {
+		if got := charCode(r); got != code {
+			t.Errorf("charCode(%q) = %d, want %d", r, got, code)
+		}
 	}
 }

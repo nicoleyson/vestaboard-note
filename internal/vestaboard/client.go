@@ -11,22 +11,21 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
 var baseURL = "https://cloud.vestaboard.com"
 
 const (
-	minInterval = 15 * time.Second
-	rows        = 3
-	cols        = 15
+	rows = 3
+	cols = 15
 )
 
 // Client sends messages to a Vestaboard through the Cloud API.
 type Client struct {
-	token    string
-	http     *http.Client
-	lastSent time.Time
+	token string
+	http  *http.Client
 }
 
 // New returns a Client authenticated with the Cloud API token.
@@ -34,61 +33,17 @@ func New(token string) *Client {
 	return &Client{token: token, http: &http.Client{Timeout: 10 * time.Second}}
 }
 
+// charset maps characters to Vestaboard codes: a character's index is its
+// code. '_' marks codes with no typeable character.
+const charset = " ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890!@#$()_-_+&=;:_'\"%,.__/?"
+
+// charCode returns the Vestaboard code for r, or 0 (blank) if the board
+// cannot show it.
 func charCode(r rune) int {
-	switch {
-	case r >= 'A' && r <= 'Z':
-		return int(r-'A') + 1
-	case r >= 'a' && r <= 'z':
-		return int(r-'a') + 1
-	case r == ' ':
-		return 0
-	case r >= '1' && r <= '9':
-		return int(r-'1') + 27
-	case r == '0':
-		return 36
-	case r == '!':
-		return 37
-	case r == '@':
-		return 38
-	case r == '#':
-		return 39
-	case r == '$':
-		return 40
-	case r == '(':
-		return 41
-	case r == ')':
-		return 42
-	case r == '-':
-		return 44
-	case r == '+':
-		return 46
-	case r == '&':
-		return 47
-	case r == '=':
-		return 48
-	case r == ';':
-		return 49
-	case r == ':':
-		return 50
-	case r == '\'':
-		return 52
-	case r == '"':
-		return 53
-	case r == '%':
-		return 54
-	case r == ',':
-		return 55
-	case r == '.':
-		return 56
-	case r == '/':
-		return 59
-	case r == '?':
-		return 60
-	case r == '°':
-		return 0 // no degree glyph on Vestaboard; render as space
-	default:
+	if r == '_' {
 		return 0
 	}
+	return max(strings.IndexRune(charset, unicode.ToUpper(r)), 0)
 }
 
 func encodeLines(lines [rows]string) [rows][cols]int {
@@ -121,10 +76,6 @@ func encodeLines(lines [rows]string) [rows][cols]int {
 // SendLines encodes three rows of text and "{N}" color codes and sends
 // them to the board.
 func (c *Client) SendLines(ctx context.Context, lines [rows]string) error {
-	if wait := minInterval - time.Since(c.lastSent); wait > 0 {
-		return fmt.Errorf("rate limit: wait %v", wait.Round(time.Second))
-	}
-
 	grid := encodeLines(lines)
 
 	body, err := json.Marshal(map[string][rows][cols]int{"characters": grid})
@@ -148,6 +99,5 @@ func (c *Client) SendLines(ctx context.Context, lines [rows]string) error {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return fmt.Errorf("api %d: %s", resp.StatusCode, bytes.TrimSpace(msg))
 	}
-	c.lastSent = time.Now()
 	return nil
 }
