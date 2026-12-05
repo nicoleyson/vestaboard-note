@@ -22,24 +22,24 @@ func TestFormat_tileCount(t *testing.T) {
 func TestFormat_newMoon(t *testing.T) {
 	// Reference new moon: 2000-01-06 18:14 UTC
 	ts := time.Date(2000, 1, 6, 18, 14, 0, 0, time.UTC)
-	p := Calculate(ts)
-	if p.Name != "NEW MOON" {
-		t.Errorf("got phase %q, want NEW MOON", p.Name)
+	p := calculate(ts)
+	if p.name != "NEW MOON" {
+		t.Errorf("got phase %q, want NEW MOON", p.name)
 	}
-	if p.Illumination > 0.01 {
-		t.Errorf("got illumination %.4f, want ~0", p.Illumination)
+	if p.illumination > 0.01 {
+		t.Errorf("got illumination %.4f, want ~0", p.illumination)
 	}
 }
 
 func TestFormat_fullMoon(t *testing.T) {
 	// ~14.76 days after reference new moon = full moon
 	ts := time.Date(2000, 1, 21, 0, 0, 0, 0, time.UTC)
-	p := Calculate(ts)
-	if p.Name != "FULL MOON" {
-		t.Errorf("got phase %q, want FULL MOON", p.Name)
+	p := calculate(ts)
+	if p.name != "FULL MOON" {
+		t.Errorf("got phase %q, want FULL MOON", p.name)
 	}
-	if p.Illumination < 0.95 {
-		t.Errorf("got illumination %.4f, want ~1.0", p.Illumination)
+	if p.illumination < 0.95 {
+		t.Errorf("got illumination %.4f, want ~1.0", p.illumination)
 	}
 }
 

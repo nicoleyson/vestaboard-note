@@ -28,10 +28,6 @@ const (
 	Cols = 15
 )
 
-// Grid is the board as individual tiles; each cell is one character or a
-// "{N}" color code.
-type Grid [Rows][Cols]string
-
 // Codes is the board as raw Vestaboard character codes (1-26 letters,
 // 27-36 digits, 62-71 colors, ...).
 type Codes [Rows][Cols]int
@@ -57,41 +53,6 @@ func (g Codes) Lines() [Rows]string {
 		lines[r] = b.String()
 	}
 	return lines
-}
-
-// Lines joins each grid row into a string.
-func (g Grid) Lines() [Rows]string {
-	var lines [Rows]string
-	for r := 0; r < Rows; r++ {
-		var sb strings.Builder
-		for c := 0; c < Cols; c++ {
-			sb.WriteString(g[r][c])
-		}
-		lines[r] = sb.String()
-	}
-	return lines
-}
-
-// FromLines builds an upper-cased Grid from up to Rows lines, padding with
-// spaces.
-func FromLines(lines ...string) Grid {
-	var g Grid
-	for r := 0; r < Rows && r < len(lines); r++ {
-		runes := []rune(strings.ToUpper(lines[r]))
-		for c := 0; c < Cols; c++ {
-			if c < len(runes) {
-				g[r][c] = string(runes[c])
-			} else {
-				g[r][c] = " "
-			}
-		}
-	}
-	for r := len(lines); r < Rows; r++ {
-		for c := 0; c < Cols; c++ {
-			g[r][c] = " "
-		}
-	}
-	return g
 }
 
 // Center upper-cases s and centers it in width columns, truncating if it
@@ -225,11 +186,20 @@ func Tile(code int) string {
 	return "{" + strconv.Itoa(code) + "}"
 }
 
-// Strip returns a full row that repeats palette from the left edge.
-func Strip(palette ...int) string {
+// Tiles returns the "{N}" text for a sequence of tile codes.
+func Tiles(codes ...int) string {
 	var b strings.Builder
-	for c := range Cols {
-		b.WriteString(Tile(palette[c%len(palette)]))
+	for _, c := range codes {
+		b.WriteString(Tile(c))
 	}
 	return b.String()
+}
+
+// Strip returns a full row that repeats palette from the left edge.
+func Strip(palette ...int) string {
+	codes := make([]int, Cols)
+	for c := range codes {
+		codes[c] = palette[c%len(palette)]
+	}
+	return Tiles(codes...)
 }

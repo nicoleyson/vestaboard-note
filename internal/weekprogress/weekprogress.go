@@ -2,61 +2,33 @@
 package weekprogress
 
 import (
-	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
-const (
-	cols = layout.Cols
-)
+const cols = layout.Cols
 
-var weekdays = map[time.Weekday]int{
-	time.Monday:    0,
-	time.Tuesday:   1,
-	time.Wednesday: 2,
-	time.Thursday:  3,
-	time.Friday:    4,
-	time.Saturday:  5,
-	time.Sunday:    6,
-}
-
+// progress is how far t is through its Monday-to-Sunday week, from 0 to 1.
 func progress(t time.Time) float64 {
-	dayIndex := float64(weekdays[t.Weekday()])
-	hourFraction := float64(t.Hour())/24.0 + float64(t.Minute())/(24.0*60.0)
-	return (dayIndex + hourFraction) / 7.0
+	day := (int(t.Weekday()) + 6) % 7 // Monday = 0
+	minutes := t.Hour()*60 + t.Minute()
+	return (float64(day) + float64(minutes)/(24*60)) / 7
 }
 
-func progressBar(elapsedTiles int) string {
-	var b strings.Builder
-	for i := 0; i < cols; i++ {
-		if i < elapsedTiles {
-			fmt.Fprintf(&b, "{%d}", layout.Green)
-		} else {
-			fmt.Fprintf(&b, "{%d}", layout.White)
-		}
-	}
-	return b.String()
+// progressBar is a row with the first elapsed tiles green, the rest white.
+func progressBar(elapsed int) string {
+	return strings.Repeat(layout.Tile(layout.Green), elapsed) + strings.Repeat(layout.Tile(layout.White), cols-elapsed)
 }
 
 // Format renders how far t is through its week.
 func Format(t time.Time) [3]string {
-	p := progress(t)
-	elapsedTiles := int(p*float64(cols) + 0.5)
-	if elapsedTiles < 0 {
-		elapsedTiles = 0
-	}
-	if elapsedTiles > cols {
-		elapsedTiles = cols
-	}
-
-	dayName := strings.ToUpper(t.Weekday().String())
-
+	elapsed := min(max(int(math.Round(progress(t)*cols)), 0), cols)
 	return [3]string{
 		layout.ColorRow(layout.Green),
-		layout.Center(dayName, cols),
-		progressBar(elapsedTiles),
+		layout.Center(t.Weekday().String(), cols),
+		progressBar(elapsed),
 	}
 }

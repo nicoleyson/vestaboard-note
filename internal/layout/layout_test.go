@@ -131,25 +131,6 @@ func TestColorRow(t *testing.T) {
 	}
 }
 
-func TestFromLines(t *testing.T) {
-	g := FromLines("hello", "world")
-	lines := g.Lines()
-	if lines[0] != "HELLO          " {
-		t.Errorf("FromLines row 0 = %q", lines[0])
-	}
-	if lines[1] != "WORLD          " {
-		t.Errorf("FromLines row 1 = %q", lines[1])
-	}
-	if lines[2] != "               " {
-		t.Errorf("FromLines row 2 (empty) = %q", lines[2])
-	}
-	for r := 0; r < Rows; r++ {
-		if len([]rune(lines[r])) != Cols {
-			t.Errorf("FromLines row %d length = %d, want %d", r, len(lines[r]), Cols)
-		}
-	}
-}
-
 func TestWrap_longWordSplit(t *testing.T) {
 	word := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	lines := Wrap(word, 15)

@@ -2,7 +2,6 @@
 package moonphase
 
 import (
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -15,17 +14,17 @@ const (
 	colorDark = layout.Black
 )
 
-// Phase describes the moon at a point in time.
-type Phase struct {
-	Name         string
-	Illumination float64
-	Waxing       bool
+// phase describes the moon at a point in time.
+type phase struct {
+	name         string
+	illumination float64
+	waxing       bool
 }
 
-// Calculate uses the synodic period (29.53 days) anchored to the known
+// calculate uses the synodic period (29.53 days) anchored to the known
 // new moon on 2000-01-06 18:14 UTC to determine the current phase.
 // Illumination = (1 - cos(2π·cycle/period)) / 2, ranging 0 (new) → 1 (full).
-func Calculate(t time.Time) Phase {
+func calculate(t time.Time) phase {
 	ref := time.Date(2000, 1, 6, 18, 14, 0, 0, time.UTC)
 	synodicDays := 29.53058867
 
@@ -38,10 +37,10 @@ func Calculate(t time.Time) Phase {
 	angleRad := 2 * math.Pi * cycle / synodicDays
 	illum := (1 - math.Cos(angleRad)) / 2
 
-	return Phase{
-		Name:         phaseName(cycle, synodicDays),
-		Illumination: illum,
-		Waxing:       cycle < synodicDays/2,
+	return phase{
+		name:         phaseName(cycle, synodicDays),
+		illumination: illum,
+		waxing:       cycle < synodicDays/2,
 	}
 }
 
@@ -69,7 +68,7 @@ func phaseName(cycle, period float64) string {
 
 // Format renders the lunar phase at t.
 func Format(t time.Time) [3]string {
-	return render(Calculate(t))
+	return render(calculate(t))
 }
 
 func tileColor(i, litCols int, waxing bool) int {
@@ -86,19 +85,19 @@ func tileColor(i, litCols int, waxing bool) int {
 	return colorLit
 }
 
-func render(p Phase) [3]string {
-	litCols := int(math.Round(p.Illumination * float64(layout.Cols)))
+func render(p phase) [3]string {
+	litCols := int(math.Round(p.illumination * float64(layout.Cols)))
 
 	colorLine := func() string {
 		var sb strings.Builder
 		for i := 0; i < layout.Cols; i++ {
-			sb.WriteString(fmt.Sprintf("{%d}", tileColor(i, litCols, p.Waxing)))
+			sb.WriteString(layout.Tile(tileColor(i, litCols, p.waxing)))
 		}
 		return sb.String()
 	}
 
 	row := colorLine()
-	return [3]string{row, nameOverlay(p.Name, litCols, p.Waxing), row}
+	return [3]string{row, nameOverlay(p.name, litCols, p.waxing), row}
 }
 
 // nameOverlay builds the middle row. Blank positions emit a {color} tile
@@ -110,7 +109,7 @@ func nameOverlay(name string, litCols int, waxing bool) string {
 	for i, r := range []rune(centered) {
 		col := tileColor(i, litCols, waxing)
 		if r == ' ' {
-			sb.WriteString(fmt.Sprintf("{%d}", col))
+			sb.WriteString(layout.Tile(col))
 		} else {
 			sb.WriteRune(r)
 		}
