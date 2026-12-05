@@ -15,10 +15,9 @@ import (
 // UserAgent identifies the app to public APIs, several of which require it.
 const UserAgent = "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard-note)"
 
-// DefaultTimeout bounds a request when the context has no earlier deadline.
+// DefaultTimeout bounds a request whose context has no deadline. Callers
+// that need longer set their own deadline on ctx.
 const DefaultTimeout = 10 * time.Second
-
-var client = &http.Client{Timeout: DefaultTimeout}
 
 // StatusError reports a non-200 response.
 type StatusError struct {
@@ -35,13 +34,18 @@ func (e *StatusError) Error() string {
 
 // Get fetches url and decodes the JSON response body into target.
 func Get(ctx context.Context, url string, target any) error {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, DefaultTimeout)
+		defer cancel()
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}

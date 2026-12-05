@@ -19,6 +19,33 @@ const (
 // "{N}" color code.
 type Grid [Rows][Cols]string
 
+// Codes is the board as raw Vestaboard character codes (1-26 letters,
+// 27-36 digits, 62-71 colors, ...).
+type Codes [Rows][Cols]int
+
+// Lines renders the codes as rows of text: letters and digits literally,
+// every other code as "{N}".
+func (g Codes) Lines() [Rows]string {
+	var lines [Rows]string
+	for r, row := range g {
+		var b strings.Builder
+		for _, code := range row {
+			switch {
+			case code >= 1 && code <= 26:
+				b.WriteRune(rune('A' + code - 1))
+			case code >= 27 && code <= 35:
+				b.WriteRune(rune('1' + code - 27))
+			case code == 36:
+				b.WriteRune('0')
+			default:
+				fmt.Fprintf(&b, "{%d}", code)
+			}
+		}
+		lines[r] = b.String()
+	}
+	return lines
+}
+
 // Lines joins each grid row into a string.
 func (g Grid) Lines() [Rows]string {
 	var lines [Rows]string
@@ -65,6 +92,11 @@ func Center(s string, width int) string {
 	left := total / 2
 	right := total - left
 	return strings.Repeat(" ", left) + string(runes) + strings.Repeat(" ", right)
+}
+
+// Centered returns three rows, each centered across the full board width.
+func Centered(row1, row2, row3 string) [Rows]string {
+	return [Rows]string{Center(row1, Cols), Center(row2, Cols), Center(row3, Cols)}
 }
 
 // PadRight pads s with spaces to width columns.

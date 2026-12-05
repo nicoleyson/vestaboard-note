@@ -3,16 +3,15 @@ package sunscene
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 	"github.com/nicoleyson/vestaboard-note/internal/sunapi"
 )
 
 const (
-	cols = 15
-	rows = 3
+	cols = layout.Cols
+	rows = layout.Rows
 )
 
 const (
@@ -71,7 +70,7 @@ func rowColor(r, sr int, progress float64) int {
 func renderDay(progress float64) [3]string {
 	sr := sunRow(progress)
 
-	var g [rows][cols]int
+	var g layout.Codes
 	for r := 0; r < rows; r++ {
 		c := rowColor(r, sr, progress)
 		for col := 0; col < cols; col++ {
@@ -83,7 +82,7 @@ func renderDay(progress float64) [3]string {
 	g[sr][6] = orange
 	g[sr][8] = orange
 
-	return toLines(g)
+	return g.Lines()
 }
 
 // nightRowColor maps row index, moon row, and night progress to a sky color.
@@ -104,7 +103,7 @@ func nightRowColor(r, mr int, progress float64) int {
 func renderNight(progress float64) [3]string {
 	mr := sunRow(progress)
 
-	var g [rows][cols]int
+	var g layout.Codes
 	for r := 0; r < rows; r++ {
 		c := nightRowColor(r, mr, progress)
 		for col := 0; col < cols; col++ {
@@ -116,19 +115,7 @@ func renderNight(progress float64) [3]string {
 	g[mr][6] = violet
 	g[mr][8] = violet
 
-	return toLines(g)
-}
-
-func toLines(g [rows][cols]int) [3]string {
-	var lines [3]string
-	for r := 0; r < rows; r++ {
-		var b strings.Builder
-		for c := 0; c < cols; c++ {
-			fmt.Fprintf(&b, "{%d}", g[r][c])
-		}
-		lines[r] = b.String()
-	}
-	return lines
+	return g.Lines()
 }
 
 // Fetch renders art for the next sunrise or sunset at lat/lon.

@@ -3,12 +3,11 @@ package satellites
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -35,37 +34,15 @@ type overhead struct {
 	Satellites []satellite `json:"satellites"`
 }
 
-// Fetch calls api.satlas.app/api/overhead for the given location.
-// Returns lines and trivial=true when nothing interesting is overhead.
-// HTTP errors are treated as trivial so --skip-trivial cron jobs never fail noisily.
+// Fetch reports the most notable satellite overhead lat/lon. The bool is
+// true when nothing interesting is overhead. Lookup failures are also
+// reported as trivial so -skip-trivial jobs never fail noisily.
 func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-
-	url := fmt.Sprintf(
-		"%s?latitude=%g&longitude=%g&min_elevation=10&limit=50",
-		apiURL, lat, lon,
-	)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return trivialResult(), true, nil
-	}
-	req.Header.Set("User-Agent", "vestaboard-note/1.0 (github.com/nicoleyson/vestaboard-note)")
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return trivialResult(), true, nil
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return trivialResult(), true, nil
-	}
-
+	url := fmt.Sprintf("%s?latitude=%g&longitude=%g&min_elevation=10&limit=50", apiURL, lat, lon)
 	var result overhead
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := httpjson.Get(ctx, url, &result); err != nil {
 		return trivialResult(), true, nil
 	}
 
@@ -125,9 +102,7 @@ func colorForCategory(cat string) int {
 }
 
 func trivialResult() [3]string {
-	return [3]string{
-		layout.ColorRow(70), // black
-		layout.Center("NO SATELLITES", layout.Cols),
-		layout.Center("OVERHEAD NOW", layout.Cols),
-	}
+	lines := layout.Centered("", "NO SATELLITES", "OVERHEAD NOW")
+	lines[0] = layout.ColorRow(70) // black
+	return lines
 }

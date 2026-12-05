@@ -3,13 +3,14 @@ package flights
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/geo"
+	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
@@ -28,74 +29,38 @@ type aircraft struct {
 // Fetch returns the nearest aircraft overhead lat/lon. The bool is true
 // when nothing is overhead or OpenSky is rate limiting.
 func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
-	delta := 0.4
+	const delta = 0.4 // degrees around the location to search
 	url := fmt.Sprintf("%s?lamin=%f&lomin=%f&lamax=%f&lomax=%f",
 		apiURL, lat-delta, lon-delta, lat+delta, lon+delta)
 
-	client := &http.Client{Timeout: 15 * time.Second}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return [3]string{}, true, err
-	}
-	req.Header.Set("User-Agent", "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard-note)")
-	resp, err := client.Do(req)
-	if err != nil {
-		return [3]string{}, true, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == 429 {
-		return [3]string{
-			layout.Center("FLIGHTS", layout.Cols),
-			layout.Center("RATE LIMITED", layout.Cols),
-			layout.Center("TRY LATER", layout.Cols),
-		}, true, nil
-	}
-	if resp.StatusCode != http.StatusOK {
-		return [3]string{}, true, fmt.Errorf("opensky HTTP %d", resp.StatusCode)
-	}
-
 	var data apiResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return [3]string{}, true, err
-	}
-
-	if len(data.States) == 0 {
-		return [3]string{
-			layout.Center("FLIGHTS", layout.Cols),
-			layout.Center("CLEAR SKIES", layout.Cols),
-			layout.Center("NONE OVERHEAD", layout.Cols),
-		}, true, nil
+	if err := httpjson.Get(ctx, url, &data); err != nil {
+		var serr *httpjson.StatusError
+		if errors.As(err, &serr) && serr.Code == http.StatusTooManyRequests {
+			return layout.Centered("FLIGHTS", "RATE LIMITED", "TRY LATER"), true, nil
+		}
+		return [3]string{}, false, fmt.Errorf("opensky: %w", err)
 	}
 
 	ac := parseFirst(data.States)
 	if ac == nil {
-		return [3]string{
-			layout.Center("FLIGHTS", layout.Cols),
-			layout.Center("CLEAR SKIES", layout.Cols),
-			layout.Center("NONE OVERHEAD", layout.Cols),
-		}, true, nil
+		return layout.Centered("FLIGHTS", "CLEAR SKIES", "NONE OVERHEAD"), true, nil
 	}
 
-	row1 := layout.Center("OVERHEAD", layout.Cols)
-	row2 := layout.Center(ac.callsign, layout.Cols)
-
-	altStr := ""
+	alt := ""
 	if ac.altitude > 0 {
 		if geo.IsFahrenheitCountry(lat, lon) {
-			altStr = fmt.Sprintf("%.0fFT", ac.altitude*3.28084)
+			alt = fmt.Sprintf("%.0fFT", ac.altitude*3.28084)
 		} else {
-			altStr = fmt.Sprintf("%.0fM", ac.altitude)
+			alt = fmt.Sprintf("%.0fM", ac.altitude)
+		}
+		if ac.origin != "" {
+			alt = ac.origin + " " + alt
 		}
 	}
-	row3 := layout.Center(altStr, layout.Cols)
-	if ac.origin != "" && altStr != "" {
-		row3 = layout.Center(fmt.Sprintf("%s %s", ac.origin, altStr), layout.Cols)
-	}
-
-	return [3]string{row1, row2, row3}, false, nil
+	return layout.Centered("OVERHEAD", ac.callsign, alt), false, nil
 }
 
 func parseFirst(states [][]any) *aircraft {

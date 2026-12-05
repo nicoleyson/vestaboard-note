@@ -93,11 +93,7 @@ func Fetch(ctx context.Context, urls []string) ([3]string, error) {
 		if len(fetchErrs) > 0 {
 			return [3]string{}, fmt.Errorf("%d of %d calendar feeds failed: %w", len(fetchErrs), len(urls), errors.Join(fetchErrs...))
 		}
-		return [3]string{
-			layout.Center("NO EVENTS", layout.Cols),
-			layout.Center("NEXT 7 DAYS", layout.Cols),
-			layout.Center("", layout.Cols),
-		}, nil
+		return layout.Centered("NO EVENTS", "NEXT 7 DAYS", ""), nil
 	}
 
 	slices.SortFunc(upcoming, func(a, b event) int { return a.start.Compare(b.start) })
@@ -105,9 +101,5 @@ func Fetch(ctx context.Context, urls []string) ([3]string, error) {
 	next := upcoming[0]
 	localStart := next.start.Local()
 	title := layout.Truncate(layout.StripEmoji(next.summary), layout.Cols)
-	return [3]string{
-		layout.Center(localStart.Format("Mon 1/2"), layout.Cols),
-		layout.Center(localStart.Format("3:04PM"), layout.Cols),
-		layout.Center(title, layout.Cols),
-	}, nil
+	return layout.Centered(localStart.Format("Mon 1/2"), localStart.Format("3:04PM"), title), nil
 }

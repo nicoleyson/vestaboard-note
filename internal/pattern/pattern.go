@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"math/rand"
 	"strings"
+
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
 const (
-	rows = 3
-	cols = 15
+	rows = layout.Rows
+	cols = layout.Cols
 
 	cRed    = 63
 	cOrange = 64
@@ -39,28 +41,7 @@ var Names = []string{
 	"hearts", "confetti", "sparkle", "pulse", "rainbow",
 }
 
-type grid [rows][cols]int
-
-func (g grid) toLines() [3]string {
-	var lines [3]string
-	for r := 0; r < rows; r++ {
-		var b strings.Builder
-		for c := 0; c < cols; c++ {
-			code := g[r][c]
-			if code >= 1 && code <= 26 {
-				b.WriteRune(rune('A' + code - 1))
-			} else if code >= 27 && code <= 35 {
-				b.WriteRune(rune('1' + code - 27))
-			} else if code == 36 {
-				b.WriteRune('0')
-			} else {
-				b.WriteString(fmt.Sprintf("{%d}", code))
-			}
-		}
-		lines[r] = b.String()
-	}
-	return lines
-}
+type grid = layout.Codes
 
 func pick(palette []int) int {
 	return palette[rand.Intn(len(palette))]
@@ -298,7 +279,7 @@ func Generate(name string) ([3]string, error) {
 	default:
 		return [3]string{}, fmt.Errorf("unknown pattern %q — available: %s", name, strings.Join(Names, ", "))
 	}
-	return g.toLines(), nil
+	return g.Lines(), nil
 }
 
 // Random renders a randomly chosen pattern.

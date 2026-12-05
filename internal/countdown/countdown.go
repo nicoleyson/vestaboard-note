@@ -18,11 +18,7 @@ type Event struct {
 // Format renders the days until the nearest upcoming event.
 func Format(events []Event, now time.Time) [3]string {
 	if len(events) == 0 {
-		return [3]string{
-			layout.Center("COUNTDOWN", layout.Cols),
-			layout.Center("NO EVENTS", layout.Cols),
-			layout.Center("SET IN CONFIG", layout.Cols),
-		}
+		return layout.Centered("COUNTDOWN", "NO EVENTS", "SET IN CONFIG")
 	}
 
 	next := nearest(events, now)

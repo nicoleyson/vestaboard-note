@@ -143,7 +143,7 @@ func renderWithTheme(t theme) [3]string {
 	default:
 		g = stripesP(pal)
 	}
-	return g.toLines()
+	return g.Lines()
 }
 
 // Current renders a pattern themed for today's holiday at lat/lon, or for

@@ -168,3 +168,24 @@ func TestWrap_longWordSplit(t *testing.T) {
 		t.Errorf("Wrap long word: reassembled = %q, want %q", combined, word)
 	}
 }
+
+func TestCentered(t *testing.T) {
+	got := Centered("a", "", "hello")
+	want := [Rows]string{Center("A", Cols), Center("", Cols), Center("HELLO", Cols)}
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestCodesLines(t *testing.T) {
+	var g Codes
+	g[0][0], g[0][1], g[0][2] = 1, 27, 36 // A 1 0
+	g[1][0] = 63                          // red
+	lines := g.Lines()
+	if want := "A10" + strings.Repeat("{0}", Cols-3); lines[0] != want {
+		t.Errorf("row 0 = %q, want %q", lines[0], want)
+	}
+	if !strings.HasPrefix(lines[1], "{63}{0}") {
+		t.Errorf("row 1 = %q", lines[1])
+	}
+}
