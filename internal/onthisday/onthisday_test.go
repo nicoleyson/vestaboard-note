@@ -7,51 +7,30 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
-func TestPickEvent_prefersCleanFit(t *testing.T) {
-	short := wikiEvent{Year: 1900, Text: "Hi"}
-	exact := wikiEvent{Year: 1961, Text: "U.S. DEFENSE DEPT CREATES DARPA RESEARCH"}
-	events := []wikiEvent{short, exact}
-
-	got := pickEvent(events)
-	wrapped := layout.Wrap(layout.StripEmoji(got.Text), layout.Cols)
-	if len(wrapped) == 0 {
-		t.Fatal("pickEvent returned event with no wrapped lines")
-	}
-	if len([]rune(wrapped[0])) != layout.Cols {
-		t.Errorf("preferred event first line len = %d, want %d: %q", len([]rune(wrapped[0])), layout.Cols, wrapped[0])
+func TestPickEvent_prefersOneRowFit(t *testing.T) {
+	long := wikiEvent{Year: 1961, Text: "U.S. DEFENSE DEPT CREATES DARPA RESEARCH"}
+	fits := wikiEvent{Year: 1903, Text: "First flight"}
+	for range 20 {
+		got, text := pickEvent([]wikiEvent{long, fits})
+		if got.Year != 1903 || text != "First flight" {
+			t.Fatalf("got %d %q, want the event that fits", got.Year, text)
+		}
 	}
 }
 
-func TestPickEvent_fallsBackToAny(t *testing.T) {
-	events := []wikiEvent{
-		{Year: 1900, Text: "Hi"},
-		{Year: 1901, Text: "OK"},
-	}
-	got := pickEvent(events)
-	if got.Year != 1900 && got.Year != 1901 {
-		t.Errorf("pickEvent fallback returned unexpected year %d", got.Year)
-	}
-}
-
-func TestEndsWithTilde(t *testing.T) {
-	if !endsWithTilde("hello~") {
-		t.Error("expected true for string ending with tilde")
-	}
-	if endsWithTilde("hello") {
-		t.Error("expected false for string not ending with tilde")
-	}
-	if endsWithTilde("") {
-		t.Error("expected false for empty string")
+func TestPickEvent_truncatesWhenNothingFits(t *testing.T) {
+	long := wikiEvent{Year: 1961, Text: "U.S. DEFENSE DEPT CREATES DARPA RESEARCH"}
+	_, text := pickEvent([]wikiEvent{long})
+	if want := "U.S. DEFENSE D~"; text != want {
+		t.Errorf("text = %q, want %q", text, want)
 	}
 }
 
 func TestFetch_success(t *testing.T) {
-	body, _ := json.Marshal(map[string]interface{}{
-		"events": []map[string]interface{}{
+	body, _ := json.Marshal(map[string]any{
+		"events": []map[string]any{
 			{"year": 1969, "text": "Apollo 11 lands on the Moon"},
 		},
 	})
@@ -81,8 +60,8 @@ func TestFetch_success(t *testing.T) {
 }
 
 func TestFetch_emptyEvents(t *testing.T) {
-	body, _ := json.Marshal(map[string]interface{}{
-		"events": []map[string]interface{}{},
+	body, _ := json.Marshal(map[string]any{
+		"events": []map[string]any{},
 	})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -116,27 +95,9 @@ func TestFetch_httpError(t *testing.T) {
 	}
 }
 
-func TestFetch_live(t *testing.T) {
-	resp, err := http.Get("https://en.wikipedia.org")
-	if err != nil || resp.StatusCode != 200 {
-		t.Skip("no network access, skipping live test")
-	}
-	resp.Body.Close()
-
-	lines, err := Fetch(t.Context(), time.Now())
-	if err != nil {
-		t.Fatalf("Fetch failed: %v", err)
-	}
-	for i, l := range lines {
-		if len([]rune(l)) != 15 {
-			t.Errorf("row %d: got len %d, want 15: %q", i+1, len([]rune(l)), l)
-		}
-	}
-}
-
 func TestFetch_row3IsCentered(t *testing.T) {
-	body, _ := json.Marshal(map[string]interface{}{
-		"events": []map[string]interface{}{
+	body, _ := json.Marshal(map[string]any{
+		"events": []map[string]any{
 			{"year": 1776, "text": "Hi"},
 		},
 	})

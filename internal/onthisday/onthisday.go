@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"strings"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
@@ -34,36 +33,23 @@ func Fetch(ctx context.Context, t time.Time) ([3]string, error) {
 		return [3]string{}, fmt.Errorf("no events found for %s %d", t.Month().String()[:3], t.Day())
 	}
 
-	e := pickEvent(data.Events)
-	wrapped := layout.Wrap(layout.StripEmoji(e.Text), layout.Cols)
-
-	row3 := ""
-	if len(wrapped) > 0 {
-		row3 = layout.Center(strings.TrimSpace(wrapped[0]), layout.Cols)
-	}
-
-	return [3]string{
-		layout.Center("ON THIS DAY", layout.Cols),
-		layout.Center(fmt.Sprintf("IN %d", e.Year), layout.Cols),
-		row3,
-	}, nil
+	e, text := pickEvent(data.Events)
+	return layout.Centered("ON THIS DAY", fmt.Sprintf("IN %d", e.Year), text), nil
 }
 
-func pickEvent(events []wikiEvent) wikiEvent {
-	var clean []int
-	for i, e := range events {
-		wrapped := layout.Wrap(layout.StripEmoji(e.Text), layout.Cols)
-		if len(wrapped) > 0 && !endsWithTilde(wrapped[0]) {
-			clean = append(clean, i)
+// pickEvent picks a random event whose text fits on one row, or else a
+// random event with its text truncated, and returns the text to show.
+func pickEvent(events []wikiEvent) (wikiEvent, string) {
+	var fits []wikiEvent
+	for _, e := range events {
+		if len(layout.Wrap(layout.StripEmoji(e.Text), layout.Cols)) == 1 {
+			fits = append(fits, e)
 		}
 	}
-	if len(clean) > 0 {
-		return events[clean[rand.Intn(len(clean))]]
+	if len(fits) > 0 {
+		e := fits[rand.Intn(len(fits))]
+		return e, layout.StripEmoji(e.Text)
 	}
-	return events[rand.Intn(len(events))]
-}
-
-func endsWithTilde(s string) bool {
-	runes := []rune(s)
-	return len(runes) > 0 && runes[len(runes)-1] == '~'
+	e := events[rand.Intn(len(events))]
+	return e, layout.Truncate(layout.StripEmoji(e.Text), layout.Cols)
 }

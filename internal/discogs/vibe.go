@@ -67,7 +67,7 @@ var timeSlotStyles = map[timeSlot][]string{
 
 var timeSlotKeywords = map[timeSlot][]string{
 	earlyMorning: {"5AM", "6AM", "7AM", "8AM", "MORNING", "DAWN", "SUNRISE", "EARLY", "RISE"},
-	morning:      {"MORNING", "COFFEE", "BREAKFAST", "AM", "WAKE"},
+	morning:      {"MORNING", "COFFEE", "BREAKFAST", "WAKE"},
 	afternoon:    {"AFTERNOON", "MIDDAY", "LUNCH", "SUNDAY", "LAZY"},
 	evening:      {"EVENING", "SUNSET", "DUSK", "GOLDEN HOUR", "TWILIGHT"},
 	night:        {"NIGHT", "MIDNIGHT", "AFTER DARK", "LATE NIGHT", "LIGHTS OUT"},

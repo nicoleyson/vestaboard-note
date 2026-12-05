@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -45,10 +46,10 @@ func fetchCollection(ctx context.Context, username, token string) ([]record, err
 	auth := http.Header{"Authorization": {"Discogs token=" + token}}
 	var records []record
 	for page := 1; ; page++ {
-		url := fmt.Sprintf("%s/users/%s/collection/folders/0/releases?per_page=100&page=%d", apiBase, username, page)
+		endpoint := fmt.Sprintf("%s/users/%s/collection/folders/0/releases?per_page=100&page=%d", apiBase, url.PathEscape(username), page)
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		var pg collectionPage
-		err := httpjson.GetWithHeader(ctx, url, auth, &pg)
+		err := httpjson.GetWithHeader(ctx, endpoint, auth, &pg)
 		cancel()
 		if err != nil {
 			return nil, fmt.Errorf("discogs collection page %d: %w", page, err)

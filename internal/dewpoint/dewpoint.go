@@ -37,7 +37,7 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	label, color := classify(dpF)
 	trivial := label == "DRY"
 
-	row2 := layout.Center(fmt.Sprintf("DP %dF  RH %d%%", int(dpF), rh), layout.Cols)
+	row2 := layout.Center(fmt.Sprintf("DP %.0fF  RH %d%%", dpF, rh), layout.Cols)
 
 	return [3]string{
 		layout.ColorRow(color),
