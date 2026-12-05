@@ -5,30 +5,22 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
 )
 
-var apiURL = "https://api.open-meteo.com/v1/forecast"
-
-type apiResponse struct {
-	Current struct {
-		UVIndex float64 `json:"uv_index"`
-	} `json:"current"`
+type current struct {
+	UVIndex float64 `json:"uv_index"`
 }
 
 // Fetch returns the current UV index for lat/lon.
 func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
-	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=uv_index", apiURL, lat, lon)
-	var data apiResponse
-	if err := httpjson.Get(ctx, url, &data); err != nil {
+	c, err := openmeteo.Current[current](ctx, openmeteo.ForecastURL, lat, lon)
+	if err != nil {
 		return [3]string{}, fmt.Errorf("open-meteo uv: %w", err)
 	}
-
-	idx := data.Current.UVIndex
-	label, color := classify(idx)
-
-	return layout.Card(color, fmt.Sprintf("UV INDEX %.0f", idx), label), nil
+	label, color := classify(c.UVIndex)
+	return layout.Card(color, fmt.Sprintf("UV INDEX %.0f", c.UVIndex), label), nil
 }
 
 func classify(idx float64) (label string, color int) {

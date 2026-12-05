@@ -114,14 +114,7 @@ func (s *jobScheduler) due(now time.Time) []scheduleEntry {
 // runDaemon runs scheduled jobs until ctx is cancelled, then waits for any
 // in-flight jobs to finish.
 func runDaemon(ctx context.Context, cfg config) {
-	loc := time.Local
-	if cfg.Timezone != "" {
-		// An invalid timezone was already reported by config validation.
-		if l, err := time.LoadLocation(cfg.Timezone); err == nil {
-			loc = l
-		}
-	}
-
+	loc := cfg.location()
 	schedule := cfg.Schedule
 	if len(schedule) == 0 {
 		schedule = defaultSchedule

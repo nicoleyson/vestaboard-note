@@ -7,15 +7,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
 var placeholderRe = regexp.MustCompile(`\{[0-9]+\}`)
-
-// tileCount counts rendered tiles: each {N} placeholder is 1 tile, each other rune is 1 tile.
-func tileCount(s string) int {
-	rest := placeholderRe.ReplaceAllString(s, "X")
-	return len([]rune(rest))
-}
 
 // formatWithProgress renders season s of 2026 at the given fraction through it.
 func formatWithProgress(s Season, progress float64) [3]string {
@@ -75,12 +72,7 @@ func TestFormatTileCount(t *testing.T) {
 	}
 	for _, d := range dates {
 		lines := Format(d)
-		for i, l := range lines {
-			n := tileCount(l)
-			if n != 15 {
-				t.Errorf("%v row %d: got %d tiles, want 15: %q", d.Format("Jan 2"), i, n, l)
-			}
-		}
+		boardtest.Check(t, lines)
 	}
 }
 
@@ -111,8 +103,8 @@ func TestFormat_lastDay_singleColorBar(t *testing.T) {
 	seasons := []Season{Spring, Summer, Fall, Winter}
 	for _, s := range seasons {
 		lines := formatWithProgress(s, 0.999)
-		if tileCount(lines[2]) != 15 {
-			t.Errorf("season=%d last day row3: got %d tiles, want 15", s, tileCount(lines[2]))
+		if layout.TileCount(lines[2]) != 15 {
+			t.Errorf("season=%d last day row3: got %d tiles, want 15", s, layout.TileCount(lines[2]))
 		}
 		if placeholderRe.FindString(lines[2]) != "" {
 			t.Errorf("season=%d last day row3 should not be a color bar, got %q", s, lines[2])

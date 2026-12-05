@@ -5,33 +5,23 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
 )
 
-var apiURL = "https://api.open-meteo.com/v1/forecast"
-
-type apiResponse struct {
-	Current struct {
-		Precipitation float64 `json:"precipitation"`
-	} `json:"current"`
+type current struct {
+	Precipitation float64 `json:"precipitation"`
 }
 
 // Fetch returns precipitation for lat/lon. The bool is true when it is
 // not raining.
 func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
-	url := fmt.Sprintf(
-		"%s?latitude=%f&longitude=%f&current=precipitation",
-		apiURL, lat, lon,
-	)
-	var data apiResponse
-	if err := httpjson.Get(ctx, url, &data); err != nil {
+	c, err := openmeteo.Current[current](ctx, openmeteo.ForecastURL, lat, lon)
+	if err != nil {
 		return [3]string{}, false, fmt.Errorf("open-meteo rain: %w", err)
 	}
-
-	mm := data.Current.Precipitation
+	mm := c.Precipitation
 	intensity, color := classify(mm)
-
 	amount := "DRY"
 	if mm > 0 {
 		amount = fmt.Sprintf("RAIN %.1fMM", mm)

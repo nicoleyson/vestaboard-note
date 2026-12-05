@@ -1,86 +1,17 @@
 package pattern
 
 import (
-	"regexp"
 	"testing"
 	"time"
 
-	"github.com/nicoleyson/vestaboard-note/internal/layout"
-
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 	"github.com/nicoleyson/vestaboard-note/internal/holiday"
-
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 	"github.com/nicoleyson/vestaboard-note/internal/season"
 )
 
-var tileReC = regexp.MustCompile(`\{\d+\}|.`)
-
-func countTilesC(s string) int {
-	return len(tileReC.FindAllString(s, -1))
-}
-
-func assertCurrentLines(t *testing.T, name string, lines [3]string) {
-	t.Helper()
-	for i, line := range lines {
-		n := countTilesC(line)
-		if n != cols {
-			t.Errorf("%s: row %d has %d tiles, want %d: %q", name, i, n, cols, line)
-		}
-	}
-}
-
-func TestStripesP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "stripesP", stripes([]int{layout.Red, layout.White}).Lines())
-}
-
-func TestCheckerP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "checkerP", checker([]int{layout.Blue, layout.White}).Lines())
-}
-
-func TestBarsP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "barsP", bars([]int{layout.Green, layout.White, layout.Red}).Lines())
-}
-
-func TestFadeP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "fadeP", fade([]int{layout.Yellow, layout.Orange, layout.Red}).Lines())
-}
-
-func TestDiagonalP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "diagonalP", diagonal([]int{layout.Blue, layout.Violet}).Lines())
-}
-
-func TestHeartsP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "heartsP", hearts([]int{layout.Red, layout.Heart, layout.White}).Lines())
-}
-
-func TestConfettiP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "confettiP", confetti([]int{layout.Red, layout.Yellow, layout.Green, layout.Blue, layout.Violet}).Lines())
-}
-
-func TestSparkleP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "sparkleP", sparkle([]int{layout.White, layout.Violet}).Lines())
-}
-
-func TestSparkleP_singleColor(t *testing.T) {
-	assertCurrentLines(t, "sparkleP-single", sparkle([]int{layout.White}).Lines())
-}
-
-func TestRainbowP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "rainbowP", rainbow([]int{layout.Violet, layout.Yellow, layout.Green}).Lines())
-}
-
-func TestPulseP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "pulseP", pulse([]int{layout.Blue, layout.White}).Lines())
-}
-
-func TestRenderWithTheme_allPatternNames(t *testing.T) {
-	pal := []int{layout.Red, layout.White, layout.Blue}
-	for _, name := range []string{
-		"stripes", "checker", "bars", "fade", "diagonal",
-		"hearts", "confetti", "sparkle", "rainbow", "pulse",
-		"unknown_default",
-	} {
-		assertCurrentLines(t, "renderWithTheme/"+name, renderWithTheme(theme{palette: pal, patterns: []string{name}}))
-	}
+func TestRenderWithThemeFallsBackToStripes(t *testing.T) {
+	boardtest.Check(t, renderWithTheme(theme{palette: []int{layout.Red}, patterns: []string{"unknown"}}))
 }
 
 func TestThemeForProgress_bandCoverage(t *testing.T) {
@@ -101,21 +32,21 @@ func TestHolidayPatterns_coverEveryTheme(t *testing.T) {
 			t.Errorf("holidayPatterns key %q is not a holiday theme", kw)
 			continue
 		}
-		assertCurrentLines(t, "holiday/"+kw, renderWithTheme(theme{palette: th.Palette, patterns: styles}))
+		boardtest.Check(t, renderWithTheme(theme{palette: th.Palette, patterns: styles}))
 	}
 }
 
 func TestCurrent(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
 	for _, name := range []string{"", "Christmas Day", "Spring Bank Holiday", "Halloween"} {
-		assertCurrentLines(t, "Current/"+name, Current(now, name))
+		boardtest.Check(t, Current(now, name))
 	}
 }
 
 func TestCurrent_everyHolidayTheme(t *testing.T) {
 	for _, th := range holiday.Themes() {
 		for _, kw := range th.Keywords {
-			assertCurrentLines(t, "Current/"+kw, Current(time.Now(), kw))
+			boardtest.Check(t, Current(time.Now(), kw))
 		}
 	}
 }

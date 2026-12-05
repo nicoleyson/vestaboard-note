@@ -1,22 +1,17 @@
 package moonphase
 
 import (
-	"regexp"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 )
 
 func TestFormat_tileCount(t *testing.T) {
 	// Use a known date: 2024-01-17 (known waxing gibbous, ~77% lit)
 	ts := time.Date(2024, 1, 17, 12, 0, 0, 0, time.UTC)
 	lines := Format(ts)
-	for i, line := range lines {
-		// Count tiles: each {N} = 1 tile, each plain rune = 1 tile
-		count := countTiles(line)
-		if count != 15 {
-			t.Errorf("row %d: got %d tiles, want 15 (line: %q)", i+1, count, line)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFormat_newMoon(t *testing.T) {
@@ -83,12 +78,4 @@ func TestPhaseName(t *testing.T) {
 			t.Errorf("frac=%.3f: got %q, want %q", tc.frac, got, tc.want)
 		}
 	}
-}
-
-// countTiles counts logical display tiles in an encoded line.
-// {N} sequences count as 1; each other rune counts as 1.
-var tileRe = regexp.MustCompile(`\{\d+\}|.`)
-
-func countTiles(s string) int {
-	return len(tileRe.FindAllString(s, -1))
 }

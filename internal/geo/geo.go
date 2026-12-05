@@ -34,3 +34,8 @@ func IsFahrenheitCountry(lat, lon float64) bool {
 	}
 	return false
 }
+
+// Fahrenheit converts degrees Celsius to Fahrenheit.
+func Fahrenheit(c float64) float64 {
+	return c*9/5 + 32
+}

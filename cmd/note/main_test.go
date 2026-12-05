@@ -362,6 +362,18 @@ holiday_observances:
 	}
 }
 
+func TestConfigLocation(t *testing.T) {
+	if got := (config{}).location(); got != time.Local {
+		t.Errorf("no timezone: location = %v, want Local", got)
+	}
+	if got := (config{Timezone: "Not/AZone"}).location(); got != time.Local {
+		t.Errorf("bad timezone: location = %v, want Local", got)
+	}
+	if got := (config{Timezone: "Asia/Tokyo"}).location().String(); got != "Asia/Tokyo" {
+		t.Errorf("location = %v, want Asia/Tokyo", got)
+	}
+}
+
 func TestExampleConfigIsClean(t *testing.T) {
 	_, warnings, err := loadConfig("../../config.yaml.example")
 	if err != nil || len(warnings) != 0 {

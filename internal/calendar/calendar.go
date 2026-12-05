@@ -74,12 +74,10 @@ func Fetch(ctx context.Context, now time.Time, urls []string) ([3]string, error)
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	seen := map[string]bool{}
-	// startOfDay is midnight local time today — all-day iCal events arrive as
-	// midnight UTC, which is already "in the past" for any timezone west of UTC.
-	// Including events that start on or after the beginning of the local day
-	// ensures today's all-day events are never silently skipped.
-	localNow := now.In(time.Local)
-	startOfDay := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, time.Local).UTC()
+	// Count events from midnight today in now's timezone, so all-day events,
+	// which arrive as midnight UTC and are already "past" west of UTC, are
+	// still shown on their day.
+	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	cutoff := now.Add(7 * 24 * time.Hour)
 
 	var fetchErrs []error
@@ -113,7 +111,7 @@ func Fetch(ctx context.Context, now time.Time, urls []string) ([3]string, error)
 	slices.SortFunc(upcoming, func(a, b event) int { return a.start.Compare(b.start) })
 
 	next := upcoming[0]
-	localStart := next.start.Local()
+	localStart := next.start.In(now.Location())
 	title := layout.Truncate(layout.StripEmoji(next.summary), layout.Cols)
 	return layout.Centered(localStart.Format("Mon 1/2"), localStart.Format("3:04PM"), title), nil
 }

@@ -4,16 +4,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-)
 
-func checkRows(t *testing.T, lines [3]string) {
-	t.Helper()
-	for i, l := range lines {
-		if len([]rune(l)) != 15 {
-			t.Errorf("row %d wrong length %d: %q", i, len([]rune(l)), l)
-		}
-	}
-}
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
+)
 
 func TestFormat_inDays(t *testing.T) {
 	now := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
@@ -21,7 +14,7 @@ func TestFormat_inDays(t *testing.T) {
 		{Label: "VACATION", Date: time.Date(2025, 7, 4, 0, 0, 0, 0, time.UTC)},
 	}
 	lines := Format(events, now)
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	wantR1 := "   COUNTDOWN   "
 	if lines[0] != wantR1 {
@@ -45,7 +38,7 @@ func TestFormat_today(t *testing.T) {
 		{Label: "VACATION", Date: time.Date(2025, 7, 4, 0, 0, 0, 0, time.UTC)},
 	}
 	lines := Format(events, now)
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	wantR3 := "     TODAY     "
 	if lines[2] != wantR3 {
@@ -59,7 +52,7 @@ func TestFormat_tomorrow(t *testing.T) {
 		{Label: "VACATION", Date: time.Date(2025, 7, 4, 12, 0, 0, 0, time.UTC)},
 	}
 	lines := Format(events, now)
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	wantR3 := "   TOMORROW    "
 	if lines[2] != wantR3 {
@@ -73,7 +66,7 @@ func TestFormat_daysAgo(t *testing.T) {
 		{Label: "BIRTHDAY", Date: time.Date(2025, 7, 4, 0, 0, 0, 0, time.UTC)},
 	}
 	lines := Format(events, now)
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	// Jul 4 00:00 → Jul 10 12:00 = -156 hours → ceil(-156/24) = -6 → 6 DAYS AGO
 	wantR3 := "  6 DAYS AGO   "
@@ -84,7 +77,7 @@ func TestFormat_daysAgo(t *testing.T) {
 
 func TestFormat_empty(t *testing.T) {
 	lines := Format(nil, time.Now())
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	found := false
 	for _, l := range lines {
@@ -104,7 +97,7 @@ func TestFormat_nearestPicked(t *testing.T) {
 		{Label: "NEAR", Date: time.Date(2025, 7, 10, 0, 0, 0, 0, time.UTC)},
 	}
 	lines := Format(events, now)
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	found := false
 	for _, l := range lines {
@@ -124,7 +117,7 @@ func TestFormat_prefersFutureOverPast(t *testing.T) {
 		{Label: "FUTURE", Date: time.Date(2025, 7, 15, 12, 0, 0, 0, time.UTC)},
 	}
 	lines := Format(events, now)
-	checkRows(t, lines)
+	boardtest.Check(t, lines)
 
 	found := false
 	for _, l := range lines {

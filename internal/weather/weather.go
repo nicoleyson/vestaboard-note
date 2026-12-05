@@ -145,7 +145,7 @@ func Fetch(ctx context.Context, now time.Time, lat, lon float64) ([3]string, err
 	var temp float64
 	var unit string
 	if fahrenheit {
-		temp = math.Round(obs.Temp*9/5 + 32)
+		temp = math.Round(geo.Fahrenheit(obs.Temp))
 		unit = "F"
 	} else {
 		temp = math.Round(obs.Temp)

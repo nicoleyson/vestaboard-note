@@ -3,23 +3,16 @@ package sunscene
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 
 	"github.com/nicoleyson/vestaboard-note/internal/sunapi"
 )
-
-// tileCount counts rendered tiles: each {N} is one tile, each plain rune is one tile.
-var tileRe = regexp.MustCompile(`\{[0-9]+\}|.`)
-
-func tileCount(s string) int {
-	return len(tileRe.FindAllString(s, -1))
-}
 
 func TestSunRow(t *testing.T) {
 	cases := []struct {
@@ -98,22 +91,14 @@ func TestNightRowColor(t *testing.T) {
 func TestRenderDay_tileCounts(t *testing.T) {
 	for _, p := range []float64{0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0} {
 		lines := renderDay(p)
-		for i, line := range lines {
-			if n := tileCount(line); n != cols {
-				t.Errorf("renderDay(%.2f) row %d: %d tiles, want %d", p, i, n, cols)
-			}
-		}
+		boardtest.Check(t, lines)
 	}
 }
 
 func TestRenderNight_tileCounts(t *testing.T) {
 	for _, p := range []float64{0.0, 0.1, 0.5, 0.9, 1.0} {
 		lines := renderNight(p)
-		for i, line := range lines {
-			if n := tileCount(line); n != cols {
-				t.Errorf("renderNight(%.2f) row %d: %d tiles, want %d", p, i, n, cols)
-			}
-		}
+		boardtest.Check(t, lines)
 	}
 }
 
@@ -135,9 +120,8 @@ func TestRenderNight_moonDiscPresent(t *testing.T) {
 	}
 }
 
-func makeSunServer(t *testing.T, rise, set string) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func makeSunServer(t *testing.T, rise, set string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"status": "OK",
@@ -146,41 +130,23 @@ func makeSunServer(t *testing.T, rise, set string) *httptest.Server {
 				"sunset":  set,
 			},
 		})
-	}))
-}
-
-func patchURL(srv *httptest.Server) func() {
-	orig := sunapi.APIURL
-	sunapi.APIURL = srv.URL
-	return func() { sunapi.APIURL = orig }
+	}
 }
 
 func TestFetch_duringDay_returnsDayScene(t *testing.T) {
 	rise := "2026-08-02T06:00:00+00:00"
 	set := "2026-08-02T22:00:00+00:00"
-	srv := makeSunServer(t, rise, set)
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	apitest.Serve(t, &sunapi.APIURL, makeSunServer(t, rise, set))
 
 	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
-	for i, line := range lines {
-		if n := tileCount(line); n != cols {
-			t.Errorf("row %d: %d tiles, want %d", i, n, cols)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFetch_apiError_returnsError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-	}))
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	apitest.Serve(t, &sunapi.APIURL, apitest.Status(http.StatusInternalServerError))
 
 	_, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
 	if err == nil {

@@ -68,7 +68,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 		logInvocation(stderr, name, cfg)
 		if name == "status" {
-			runStatus(ctx, stdout, cfg, now)
+			runStatus(ctx, stdout, cfg, now.In(cfg.location()))
 		} else {
 			runDaemon(ctx, cfg)
 		}
@@ -100,7 +100,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return nil
 	}
 
-	lines, overridden, err := produce(ctx, cmd, cfg, opts, now)
+	lines, overridden, err := produce(ctx, cmd, cfg, opts, now.In(cfg.location()))
 	if errors.Is(err, errSkipped) {
 		return nil
 	}

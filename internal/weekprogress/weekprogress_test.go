@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 )
 
 func makeTime(weekday time.Weekday, hour, minute int) time.Time {
@@ -20,19 +22,10 @@ func makeTime(weekday time.Weekday, hour, minute int) time.Time {
 	return base.AddDate(0, 0, offset).Add(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute)
 }
 
-func countTiles(s string) int {
-	re := regexp.MustCompile(`\{\d+\}|.`)
-	return len(re.FindAllString(s, -1))
-}
-
 func TestFormat_rowLengths(t *testing.T) {
 	now := makeTime(time.Wednesday, 14, 30)
 	lines := Format(now)
-	for i, line := range lines {
-		if n := countTiles(line); n != 15 {
-			t.Errorf("row %d: got %d tiles, want 15 (content: %q)", i, n, line)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFormat_row2ContainsDayName(t *testing.T) {

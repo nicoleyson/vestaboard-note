@@ -4,17 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
-
-var tileRe = regexp.MustCompile(`\{\d+\}|.`)
-
-func countTiles(s string) int {
-	return len(tileRe.FindAllString(s, -1))
-}
 
 func makeICal(entries []struct{ uid, summary, dtstart string }) string {
 	var sb strings.Builder
@@ -36,10 +32,12 @@ func makeICal(entries []struct{ uid, summary, dtstart string }) string {
 
 func serveICal(t *testing.T, body string) *httptest.Server {
 	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/calendar")
 		fmt.Fprint(w, body)
 	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 func TestFetch_noEvents_returnsNoEventsMessage(t *testing.T) {
@@ -48,7 +46,6 @@ func TestFetch_noEvents_returnsNoEventsMessage(t *testing.T) {
 		{"uid1", "Old Meeting", past},
 	})
 	srv := serveICal(t, ical)
-	defer srv.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
@@ -66,17 +63,12 @@ func TestFetch_upcomingEvent_rowLengths(t *testing.T) {
 		{"uid1", "Team Standup", future},
 	})
 	srv := serveICal(t, ical)
-	defer srv.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	for i, row := range lines {
-		if countTiles(row) != 15 {
-			t.Errorf("row%d tile count = %d, want 15: %q", i+1, countTiles(row), row)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFetch_upcomingEvent_row3ContainsSummary(t *testing.T) {
@@ -85,7 +77,6 @@ func TestFetch_upcomingEvent_row3ContainsSummary(t *testing.T) {
 		{"uid1", "BOARD MEETING", future},
 	})
 	srv := serveICal(t, ical)
-	defer srv.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
@@ -112,9 +103,7 @@ func TestFetch_deduplicatesUID(t *testing.T) {
 		{"uid-dupe", "DUPE EVENT", future},
 	})
 	srv1 := serveICal(t, ical)
-	defer srv1.Close()
 	srv2 := serveICal(t, ical)
-	defer srv2.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv1.URL, srv2.URL})
 	if err != nil {
@@ -133,7 +122,6 @@ func TestFetch_picksEarliestEvent(t *testing.T) {
 		{"uid-soon", "NEAR EVENT", soon},
 	})
 	srv := serveICal(t, ical)
-	defer srv.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
@@ -151,7 +139,6 @@ func TestFetch_allDayEvent_todayIncluded(t *testing.T) {
 		{"uid-allday", "ALL DAY EVENT", startOfLocalDay.Format(time.RFC3339)},
 	})
 	srv := serveICal(t, ical)
-	defer srv.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
@@ -169,14 +156,13 @@ func TestFetch_summaryTruncatedTo15(t *testing.T) {
 		{"uid1", longTitle, future},
 	})
 	srv := serveICal(t, ical)
-	defer srv.Close()
 
 	lines, err := Fetch(t.Context(), time.Now(), []string{srv.URL})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if countTiles(lines[2]) != 15 {
-		t.Errorf("row3 tile count = %d, want 15 (truncated): %q", countTiles(lines[2]), lines[2])
+	if layout.TileCount(lines[2]) != 15 {
+		t.Errorf("row3 tile count = %d, want 15 (truncated): %q", layout.TileCount(lines[2]), lines[2])
 	}
 }
 
@@ -193,7 +179,6 @@ func TestFetch_singleURLNon200_returnsError(t *testing.T) {
 
 func TestFetch_oneURLFailsOtherEmpty_returnsError(t *testing.T) {
 	emptySrv := serveICal(t, makeICal(nil))
-	defer emptySrv.Close()
 	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "gone", http.StatusGone)
 	}))
@@ -211,7 +196,6 @@ func TestFetch_oneURLFailsOneSucceeds_showsEvent(t *testing.T) {
 		{"uid1", "TEAM MEETING", future},
 	})
 	goodSrv := serveICal(t, ical)
-	defer goodSrv.Close()
 
 	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "gone", http.StatusGone)
@@ -247,5 +231,24 @@ func TestFetch_errorsDoNotLeakFeedURL(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "feed 1: HTTP 403") {
 		t.Errorf("err = %v, want feed number and status", err)
+	}
+}
+
+// Events show in now's timezone, whatever the machine's is.
+func TestFetchUsesNowLocation(t *testing.T) {
+	la, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Skip(err)
+	}
+	srv := serveICal(t, makeICal([]struct{ uid, summary, dtstart string }{
+		{"uid1", "Dinner", "2026-06-22T04:00:00Z"}, // 9pm Sunday in Los Angeles
+	}))
+	now := time.Date(2026, 6, 21, 18, 0, 0, 0, la)
+	lines, err := Fetch(t.Context(), now, []string{srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := layout.Centered("Sun 6/21", "9:00PM", "Dinner"); lines != want {
+		t.Errorf("Fetch = %q, want %q", lines, want)
 	}
 }

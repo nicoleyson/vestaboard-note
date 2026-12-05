@@ -1,10 +1,13 @@
 package uv
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
 )
 
 func TestClassify(t *testing.T) {
@@ -32,65 +35,29 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
-
-func TestFetch_success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"current": map[string]interface{}{
-				"uv_index": 9.0,
-			},
-		})
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	lines, err := Fetch(t.Context(), 37.7, -122.4)
-	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
+func TestFetch(t *testing.T) {
+	tests := []struct {
+		uv   float64
+		want [3]string
+	}{
+		{9, layout.Card(layout.Red, "UV INDEX 9", "VERY HIGH")},
+		{1.2, layout.Card(layout.Green, "UV INDEX 1", "LOW")},
 	}
-	if lines[0] == "" {
-		t.Error("row 0 (color row) should not be empty")
-	}
-	for i := 1; i < 3; i++ {
-		if len([]rune(lines[i])) != 15 {
-			t.Errorf("row %d len = %d, want 15: %q", i, len([]rune(lines[i])), lines[i])
+	for _, tt := range tests {
+		apitest.Serve(t, &openmeteo.ForecastURL, apitest.JSON(map[string]any{"current": map[string]any{"uv_index": tt.uv}}))
+		lines, err := Fetch(t.Context(), 37.7, -122.4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lines != tt.want {
+			t.Errorf("UV %v: Fetch = %q, want %q", tt.uv, lines, tt.want)
 		}
 	}
 }
 
-func TestFetch_httpError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "service unavailable", http.StatusServiceUnavailable)
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	_, err := Fetch(t.Context(), 37.7, -122.4)
-	if err == nil {
-		t.Error("expected error for HTTP 503")
-	}
-}
-
-func TestFetch_jsonError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte("not json {{{"))
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	_, err := Fetch(t.Context(), 37.7, -122.4)
-	if err == nil {
-		t.Error("expected error for invalid JSON response")
+func TestFetchError(t *testing.T) {
+	apitest.Serve(t, &openmeteo.ForecastURL, apitest.Status(http.StatusServiceUnavailable))
+	if _, err := Fetch(t.Context(), 37.7, -122.4); err == nil || !strings.Contains(err.Error(), "open-meteo uv") {
+		t.Errorf("Fetch error = %v, want an open-meteo uv error", err)
 	}
 }

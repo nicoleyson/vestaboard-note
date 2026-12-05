@@ -4,25 +4,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 )
 
-func patchURL(srv *httptest.Server) func() {
-	orig := apiURL
-	apiURL = srv.URL
-	return func() { apiURL = orig }
-}
-
-func serveStates(t *testing.T, states [][]interface{}) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func serveStates(t *testing.T, states [][]interface{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(apiResponse{States: states}); err != nil {
 			t.Errorf("encode: %v", err)
 		}
-	}))
+	}
 }
 
 func makeState(callsign, origin string, altitude float64) []interface{} {
@@ -92,10 +87,7 @@ func TestParseFirst_altitudeZeroWhenMissing(t *testing.T) {
 }
 
 func TestFetch_clearSkies_rowLengths(t *testing.T) {
-	srv := serveStates(t, nil)
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	apitest.Serve(t, &apiURL, serveStates(t, nil))
 
 	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -104,19 +96,12 @@ func TestFetch_clearSkies_rowLengths(t *testing.T) {
 	if !trivial {
 		t.Error("expected trivial=true for clear skies")
 	}
-	for i, row := range lines {
-		if len([]rune(row)) != 15 {
-			t.Errorf("row%d len = %d, want 15: %q", i+1, len([]rune(row)), row)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFetch_withAircraft_rowLengths(t *testing.T) {
 	states := [][]interface{}{makeState("UAL123", "US", 9000)}
-	srv := serveStates(t, states)
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	apitest.Serve(t, &apiURL, serveStates(t, states))
 
 	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -125,19 +110,12 @@ func TestFetch_withAircraft_rowLengths(t *testing.T) {
 	if trivial {
 		t.Error("expected trivial=false for aircraft overhead")
 	}
-	for i, row := range lines {
-		if len([]rune(row)) != 15 {
-			t.Errorf("row%d len = %d, want 15: %q", i+1, len([]rune(row)), row)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFetch_withAircraft_row2ContainsCallsign(t *testing.T) {
 	states := [][]interface{}{makeState("UAL123", "US", 9000)}
-	srv := serveStates(t, states)
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	apitest.Serve(t, &apiURL, serveStates(t, states))
 
 	lines, _, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -149,12 +127,7 @@ func TestFetch_withAircraft_row2ContainsCallsign(t *testing.T) {
 }
 
 func TestFetch_rateLimited_rowsNotEmpty(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(429)
-	}))
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	apitest.Serve(t, &apiURL, apitest.Status(429))
 
 	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -163,21 +136,14 @@ func TestFetch_rateLimited_rowsNotEmpty(t *testing.T) {
 	if !trivial {
 		t.Error("expected trivial=true for rate limit")
 	}
-	for i, row := range lines {
-		if len([]rune(row)) != 15 {
-			t.Errorf("row%d len = %d, want 15: %q", i+1, len([]rune(row)), row)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFetch_serverError_returnsError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	apitest.Serve(t, &apiURL, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(503)
 		fmt.Fprint(w, "<html>error</html>")
-	}))
-	defer srv.Close()
-	restore := patchURL(srv)
-	defer restore()
+	})
 
 	_, _, err := Fetch(t.Context(), 37.7, -122.4)
 	if err == nil {

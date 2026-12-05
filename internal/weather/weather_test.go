@@ -1,14 +1,13 @@
 package weather
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
 	"github.com/nicoleyson/vestaboard-note/internal/geo"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
 func TestConditionFromMetar(t *testing.T) {
@@ -89,14 +88,7 @@ func TestDist(t *testing.T) {
 }
 
 func TestFetch_stationsError(t *testing.T) {
-	stationsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-	}))
-	defer stationsSrv.Close()
-
-	oldStations := metarStationsURL
-	metarStationsURL = stationsSrv.URL
-	defer func() { metarStationsURL = oldStations }()
+	apitest.Serve(t, &metarStationsURL, apitest.Status(http.StatusInternalServerError))
 
 	_, err := Fetch(t.Context(), time.Now(), 45.5, -122.6)
 	if err == nil {
@@ -104,50 +96,19 @@ func TestFetch_stationsError(t *testing.T) {
 	}
 }
 
-func TestFetch_fullSuccess(t *testing.T) {
-	stationsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]map[string]interface{}{
-			{"icaoId": "KPDX", "lat": 45.5, "lon": -122.6},
-		})
+func TestFetch(t *testing.T) {
+	apitest.Serve(t, &metarStationsURL, apitest.JSON([]map[string]any{
+		{"icaoId": "KPDX", "lat": 45.5, "lon": -122.6},
 	}))
-	defer stationsSrv.Close()
-
-	metarSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]map[string]interface{}{
-			{
-				"icaoId": "KPDX",
-				"temp":   15.0,
-				"cover":  "CLR",
-				"rawOb":  "KPDX 011234Z 10005KT CLR 15/10 A2992",
-			},
-		})
+	apitest.Serve(t, &metarURL, apitest.JSON([]map[string]any{
+		{"icaoId": "KPDX", "temp": 15.0, "cover": "CLR", "rawOb": "KPDX 011234Z 10005KT CLR 15/10 A2992"},
 	}))
-	defer metarSrv.Close()
-
-	oldStations := metarStationsURL
-	oldMetar := metarURL
-	metarStationsURL = stationsSrv.URL
-	metarURL = metarSrv.URL
-	defer func() {
-		metarStationsURL = oldStations
-		metarURL = oldMetar
-	}()
 
 	lines, err := Fetch(t.Context(), time.Date(2026, time.March, 7, 9, 0, 0, 0, time.UTC), 45.5, -122.6)
 	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
+		t.Fatal(err)
 	}
-	if lines[0] == "" {
-		t.Error("row 0 (color row) should not be empty")
-	}
-	for i := 1; i < 3; i++ {
-		if len([]rune(lines[i])) != 15 {
-			t.Errorf("row %d len = %d, want 15: %q", i, len([]rune(lines[i])), lines[i])
-		}
-	}
-	if !strings.Contains(lines[1], "3/7") {
-		t.Errorf("row 1 = %q, want the date 3/7", lines[1])
+	if want := layout.Card(layout.Yellow, "59F 3/7", "CLEAR"); lines != want {
+		t.Errorf("Fetch = %q, want %q", lines, want)
 	}
 }

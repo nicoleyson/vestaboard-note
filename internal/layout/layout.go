@@ -203,3 +203,11 @@ func Strip(palette ...int) string {
 	}
 	return Tiles(codes...)
 }
+
+// tileRe matches one tile of a rendered row: a {N} color code or one rune.
+var tileRe = regexp.MustCompile(`\{\d+\}|.`)
+
+// TileCount is how many board tiles a rendered row s occupies.
+func TileCount(s string) int {
+	return len(tileRe.FindAllString(s, -1))
+}

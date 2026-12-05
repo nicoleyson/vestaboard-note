@@ -1,12 +1,13 @@
 package onthisday
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
 func TestPickEvent_prefersOneRowFit(t *testing.T) {
@@ -28,101 +29,39 @@ func TestPickEvent_truncatesWhenNothingFits(t *testing.T) {
 	}
 }
 
-func TestFetch_success(t *testing.T) {
-	body, _ := json.Marshal(map[string]any{
-		"events": []map[string]any{
-			{"year": 1969, "text": "Apollo 11 lands on the Moon"},
-		},
-	})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
-	}))
-	defer srv.Close()
+var july4 = time.Date(2026, time.July, 4, 9, 0, 0, 0, time.UTC)
 
-	old := apiURL
-	// apiURL format has %d/%d, replace the whole base so fmt.Sprintf still works
-	apiURL = srv.URL + "/%d/%d"
-	defer func() { apiURL = old }()
-
-	lines, err := Fetch(t.Context(), time.Now())
-	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
-	}
-	for i, l := range lines {
-		if len([]rune(l)) != 15 {
-			t.Errorf("row %d len = %d, want 15: %q", i, len([]rune(l)), l)
+func serveEvents(t *testing.T, events ...map[string]any) {
+	apitest.Serve(t, &apiURL, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/7/4" {
+			t.Errorf("path = %q, want /7/4", r.URL.Path)
 		}
-	}
-	if !strings.Contains(lines[0], "ON THIS DAY") {
-		t.Errorf("row 0 should contain ON THIS DAY, got %q", lines[0])
-	}
-}
-
-func TestFetch_emptyEvents(t *testing.T) {
-	body, _ := json.Marshal(map[string]any{
-		"events": []map[string]any{},
+		apitest.JSON(map[string]any{"events": events})(w, r)
 	})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL + "/%d/%d"
-	defer func() { apiURL = old }()
-
-	_, err := Fetch(t.Context(), time.Now())
-	if err == nil {
-		t.Error("expected error for empty events response")
-	}
 }
 
-func TestFetch_httpError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "not found", http.StatusNotFound)
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL + "/%d/%d"
-	defer func() { apiURL = old }()
-
-	_, err := Fetch(t.Context(), time.Now())
-	if err == nil {
-		t.Error("expected error for HTTP 404")
-	}
-}
-
-func TestFetch_row3IsCentered(t *testing.T) {
-	body, _ := json.Marshal(map[string]any{
-		"events": []map[string]any{
-			{"year": 1776, "text": "Hi"},
-		},
-	})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL + "/%d/%d"
-	defer func() { apiURL = old }()
-
-	lines, err := Fetch(t.Context(), time.Now())
+func TestFetch(t *testing.T) {
+	serveEvents(t, map[string]any{"year": 1776, "text": "Independence"})
+	lines, err := Fetch(t.Context(), july4)
 	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
+		t.Fatal(err)
 	}
-	row3 := lines[2]
-	if len([]rune(row3)) != 15 {
-		t.Fatalf("row3 len = %d, want 15", len([]rune(row3)))
+	if want := layout.Centered("ON THIS DAY", "IN 1776", "Independence"); lines != want {
+		t.Errorf("Fetch = %q, want %q", lines, want)
 	}
-	if !strings.HasPrefix(row3, " ") {
-		t.Errorf("row3 should be centered (leading space for short text), got %q", row3)
-	}
-	if !strings.HasSuffix(strings.TrimRight(row3, " "), "HI") {
-		t.Errorf("row3 should contain HI centered, got %q", row3)
-	}
+}
+
+func TestFetchErrors(t *testing.T) {
+	t.Run("no events", func(t *testing.T) {
+		serveEvents(t)
+		if _, err := Fetch(t.Context(), july4); err == nil || !strings.Contains(err.Error(), "Jul 4") {
+			t.Errorf("err = %v, want a no-events error for Jul 4", err)
+		}
+	})
+	t.Run("HTTP error", func(t *testing.T) {
+		apitest.Serve(t, &apiURL, apitest.Status(http.StatusNotFound))
+		if _, err := Fetch(t.Context(), july4); err == nil {
+			t.Error("want an error")
+		}
+	})
 }

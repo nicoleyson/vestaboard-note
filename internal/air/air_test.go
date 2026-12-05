@@ -1,10 +1,13 @@
 package air
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
 )
 
 func TestClassify(t *testing.T) {
@@ -34,110 +37,30 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
-
-func TestClassifyTrivial(t *testing.T) {
-	trivialCases := []int{0, 25, 50}
-	for _, v := range trivialCases {
-		label, _ := classify(v)
-		if label != "GOOD" {
-			t.Errorf("classify(%d) = %q, expected GOOD (trivial)", v, label)
+func TestFetch(t *testing.T) {
+	tests := []struct {
+		current map[string]any
+		want    [3]string
+		trivial bool
+	}{
+		{map[string]any{"us_aqi": 42}, layout.Card(layout.Green, "AQI 42", "GOOD"), true},
+		{map[string]any{"us_aqi": 160}, layout.Card(layout.Red, "AQI 160", "UNHEALTHY"), false},
+	}
+	for _, tt := range tests {
+		apitest.Serve(t, &openmeteo.AirQualityURL, apitest.JSON(map[string]any{"current": tt.current}))
+		lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	nonTrivialCases := []int{51, 100, 200}
-	for _, v := range nonTrivialCases {
-		label, _ := classify(v)
-		if label == "GOOD" {
-			t.Errorf("classify(%d) = GOOD, expected non-trivial", v)
-		}
-	}
-}
-
-func TestFetch_success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"current": map[string]interface{}{
-				"us_aqi": 75,
-			},
-		})
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
-	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
-	}
-	if trivial {
-		t.Error("expected non-trivial for AQI 75")
-	}
-	// row 0 is a color tile row ({NN} × 15), rows 1–2 are text
-	if lines[0] == "" {
-		t.Error("row 0 (color row) should not be empty")
-	}
-	for i := 1; i < 3; i++ {
-		if len([]rune(lines[i])) != 15 {
-			t.Errorf("row %d len = %d, want 15: %q", i, len([]rune(lines[i])), lines[i])
+		if lines != tt.want || trivial != tt.trivial {
+			t.Errorf("%v: Fetch = %q, %v; want %q, %v", tt.current, lines, trivial, tt.want, tt.trivial)
 		}
 	}
 }
 
-func TestFetch_trivialGood(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"current": map[string]interface{}{
-				"us_aqi": 10,
-			},
-		})
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	_, trivial, err := Fetch(t.Context(), 37.7, -122.4)
-	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
-	}
-	if !trivial {
-		t.Error("expected trivial for AQI 10 (GOOD)")
-	}
-}
-
-func TestFetch_httpError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "service unavailable", http.StatusServiceUnavailable)
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	_, _, err := Fetch(t.Context(), 37.7, -122.4)
-	if err == nil {
-		t.Error("expected error for HTTP 503")
-	}
-}
-
-func TestFetch_jsonDecodeError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{invalid json`))
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
-
-	_, _, err := Fetch(t.Context(), 37.7, -122.4)
-	if err == nil {
-		t.Error("expected error for malformed JSON response")
+func TestFetchError(t *testing.T) {
+	apitest.Serve(t, &openmeteo.AirQualityURL, apitest.Status(http.StatusServiceUnavailable))
+	if _, _, err := Fetch(t.Context(), 37.7, -122.4); err == nil || !strings.Contains(err.Error(), "open-meteo air quality") {
+		t.Errorf("Fetch error = %v, want a open-meteo air quality error", err)
 	}
 }

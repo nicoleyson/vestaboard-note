@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
 var testHolidays = []nagerHoliday{
@@ -219,24 +221,6 @@ func TestHolidaySign_multilineKeepsNameOnBottom(t *testing.T) {
 	}
 }
 
-func tileCount(strip string) int {
-	count := 0
-	i := 0
-	for i < len(strip) {
-		if strip[i] == '{' {
-			j := strings.Index(strip[i:], "}")
-			if j >= 0 {
-				i += j + 1
-				count++
-				continue
-			}
-		}
-		count++
-		i++
-	}
-	return count
-}
-
 func TestArtStrip_allExactly15Tiles(t *testing.T) {
 	names := []string{
 		"Christmas Day", "New Year's Day", "Halloween", "Independence Day",
@@ -269,7 +253,7 @@ func TestArtStrip_allExactly15Tiles(t *testing.T) {
 	}
 	for _, name := range names {
 		strip := artStrip(name)
-		n := tileCount(strip)
+		n := layout.TileCount(strip)
 		if n != 15 {
 			t.Errorf("artStrip(%q) has %d tiles, want 15 (strip: %q)", name, n, strip)
 		}

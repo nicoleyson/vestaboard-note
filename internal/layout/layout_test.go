@@ -221,3 +221,21 @@ func TestCard(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestTileCount(t *testing.T) {
+	tests := []struct {
+		in   string
+		want int
+	}{
+		{"", 0},
+		{"HI", 2},
+		{"{63}{64}", 2},
+		{"A{63} B", 4},
+		{ColorRow(Red), Cols},
+	}
+	for _, tt := range tests {
+		if got := TileCount(tt.in); got != tt.want {
+			t.Errorf("TileCount(%q) = %d, want %d", tt.in, got, tt.want)
+		}
+	}
+}

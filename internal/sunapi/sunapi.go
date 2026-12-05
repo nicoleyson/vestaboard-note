@@ -20,11 +20,10 @@ type apiResponse struct {
 	Status string `json:"status"`
 }
 
-// FetchTimes returns sunrise and sunset at lat/lon on the local date of
-// date.
+// FetchTimes returns sunrise and sunset at lat/lon on the calendar date of
+// date in its own location.
 func FetchTimes(ctx context.Context, lat, lon float64, date time.Time) (rise, set time.Time, err error) {
-	dateStr := date.Local().Format("2006-01-02")
-	url := fmt.Sprintf("%s?lat=%f&lng=%f&date=%s&formatted=0", APIURL, lat, lon, dateStr)
+	url := fmt.Sprintf("%s?lat=%f&lng=%f&date=%s&formatted=0", APIURL, lat, lon, date.Format(time.DateOnly))
 
 	var data apiResponse
 	if err := httpjson.Get(ctx, url, &data); err != nil {

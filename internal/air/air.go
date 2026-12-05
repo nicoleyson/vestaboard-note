@@ -5,32 +5,23 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
 )
 
-var apiURL = "https://air-quality-api.open-meteo.com/v1/air-quality"
-
-type apiResponse struct {
-	Current struct {
-		USAQI int `json:"us_aqi"`
-	} `json:"current"`
+type current struct {
+	USAQI int `json:"us_aqi"`
 }
 
 // Fetch returns the air quality for lat/lon. The bool is true when air
 // quality is good enough to be unremarkable.
 func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
-	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=us_aqi", apiURL, lat, lon)
-	var data apiResponse
-	if err := httpjson.Get(ctx, url, &data); err != nil {
+	c, err := openmeteo.Current[current](ctx, openmeteo.AirQualityURL, lat, lon)
+	if err != nil {
 		return [3]string{}, false, fmt.Errorf("open-meteo air quality: %w", err)
 	}
-
-	aqi := data.Current.USAQI
-	label, color := classify(aqi)
-
-	trivial := label == "GOOD"
-	return layout.Card(color, fmt.Sprintf("AQI %d", aqi), label), trivial, nil
+	label, color := classify(c.USAQI)
+	return layout.Card(color, fmt.Sprintf("AQI %d", c.USAQI), label), label == "GOOD", nil
 }
 
 func classify(aqi int) (label string, color int) {

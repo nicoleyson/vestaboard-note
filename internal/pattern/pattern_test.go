@@ -1,77 +1,30 @@
 package pattern
 
 import (
-	"strings"
 	"testing"
 
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
-func tileCount(line string) int {
-	count := 0
-	s := line
-	for len(s) > 0 {
-		if s[0] == '{' {
-			end := strings.IndexByte(s, '}')
-			if end > 0 {
-				s = s[end+1:]
-				count++
-				continue
-			}
-		}
-		_, size := runeAt(s)
-		s = s[size:]
-		count++
-	}
-	return count
-}
-
-func runeAt(s string) (rune, int) {
-	for i, r := range s {
-		_ = i
-		return r, len(string(r))
-	}
-	return 0, 1
-}
-
-func assertLines(t *testing.T, name string, lines [3]string) {
-	t.Helper()
-	for i, line := range lines {
-		count := tileCount(line)
-		if count != layout.Cols {
-			t.Errorf("%s: row %d has %d tiles, want %d: %q", name, i, count, layout.Cols, line)
-		}
-	}
-}
-
-func TestAllNamedPatterns(t *testing.T) {
+func TestGenerate(t *testing.T) {
 	for _, name := range Names {
-		lines, err := Generate(name)
-		if err != nil {
-			t.Errorf("Generate(%q) error: %v", name, err)
-			continue
-		}
-		assertLines(t, name, lines)
+		t.Run(name, func(t *testing.T) {
+			lines, err := Generate(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			boardtest.Check(t, lines)
+		})
 	}
-}
-
-func TestGenerateUnknown(t *testing.T) {
-	_, err := Generate("doesnotexist")
-	if err == nil {
-		t.Error("Generate(unknown) expected error, got nil")
+	if _, err := Generate("doesnotexist"); err == nil {
+		t.Error("Generate(unknown) succeeded, want an error")
 	}
 }
 
 func TestRandom(t *testing.T) {
-	for i := 0; i < 10; i++ {
-		lines := Random()
-		assertLines(t, "random", lines)
-	}
-}
-
-func TestNamesNotEmpty(t *testing.T) {
-	if len(Names) == 0 {
-		t.Error("Names is empty")
+	for range 10 {
+		boardtest.Check(t, Random())
 	}
 }
 
@@ -83,5 +36,17 @@ func TestNamesMatchGenerators(t *testing.T) {
 		if _, ok := generators[n]; !ok {
 			t.Errorf("Names lists %q with no generator", n)
 		}
+	}
+}
+
+// Every generator fills the board whatever the size of its palette.
+func TestGeneratorsFillTheBoard(t *testing.T) {
+	palettes := [][]int{{layout.White}, {layout.Red, layout.White}, brightColors}
+	for name, g := range generators {
+		t.Run(name, func(t *testing.T) {
+			for _, pal := range palettes {
+				boardtest.Check(t, g.draw(pal).Lines())
+			}
+		})
 	}
 }

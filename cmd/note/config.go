@@ -43,6 +43,19 @@ type config struct {
 	HolidayExclude     []string             `yaml:"holiday_exclude"`
 }
 
+// location is the configured timezone, or the machine's if none is set. An
+// invalid timezone was already reported by validate.
+func (c config) location() *time.Location {
+	if c.Timezone == "" {
+		return time.Local
+	}
+	loc, err := time.LoadLocation(c.Timezone)
+	if err != nil {
+		return time.Local
+	}
+	return loc
+}
+
 // hasLocation reports whether a location was configured. A coordinate of
 // exactly zero on one axis is valid (equator, prime meridian), so only the
 // unset pair (0, 0) counts as missing.

@@ -4,17 +4,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
 )
 
 func TestFormatLength(t *testing.T) {
 	fixed := time.Date(2024, time.August, 1, 15, 30, 0, 0, time.UTC)
 	lines := Format(fixed)
-	for i, line := range lines {
-		if len([]rune(line)) != layout.Cols {
-			t.Errorf("Format row %d length = %d, want %d: %q", i, len([]rune(line)), layout.Cols, line)
-		}
-	}
+	boardtest.Check(t, lines)
 }
 
 func TestFormatContent(t *testing.T) {
@@ -35,9 +31,5 @@ func TestFormatContent(t *testing.T) {
 func TestFormatMidnight(t *testing.T) {
 	midnight := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
 	lines := Format(midnight)
-	for i, line := range lines {
-		if len([]rune(line)) != layout.Cols {
-			t.Errorf("Format midnight row %d length = %d, want %d", i, len([]rune(line)), layout.Cols)
-		}
-	}
+	boardtest.Check(t, lines)
 }

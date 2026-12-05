@@ -1,10 +1,10 @@
 package satellites
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
+
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
 )
 
 func TestPickBest_empty(t *testing.T) {
@@ -107,20 +107,12 @@ func TestColorForCategory(t *testing.T) {
 }
 
 func TestFetch_returnsISS(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(overhead{
-			Count: 1,
-			Satellites: []satellite{
-				{Name: "ISS (ZARYA)", Category: "STATIONS", ElevationDeg: 45, Direction: "NW"},
-			},
-		})
+	apitest.Serve(t, &apiURL, apitest.JSON(overhead{
+		Count: 1,
+		Satellites: []satellite{
+			{Name: "ISS (ZARYA)", Category: "STATIONS", ElevationDeg: 45, Direction: "NW"},
+		},
 	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
 
 	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -135,21 +127,13 @@ func TestFetch_returnsISS(t *testing.T) {
 }
 
 func TestFetch_noInterestingSatellites_returnsTrivial(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(overhead{
-			Count: 2,
-			Satellites: []satellite{
-				{Name: "STARLINK-1234", Category: "STARLINK", ElevationDeg: 80},
-				{Name: "DEBRIS-X", Category: "DEBRIS", ElevationDeg: 60},
-			},
-		})
+	apitest.Serve(t, &apiURL, apitest.JSON(overhead{
+		Count: 2,
+		Satellites: []satellite{
+			{Name: "STARLINK-1234", Category: "STARLINK", ElevationDeg: 80},
+			{Name: "DEBRIS-X", Category: "DEBRIS", ElevationDeg: 60},
+		},
 	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
 
 	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -162,14 +146,7 @@ func TestFetch_noInterestingSatellites_returnsTrivial(t *testing.T) {
 }
 
 func TestFetch_httpError_returnsTrivial(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
+	apitest.Serve(t, &apiURL, apitest.Status(http.StatusServiceUnavailable))
 
 	_, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -181,15 +158,7 @@ func TestFetch_httpError_returnsTrivial(t *testing.T) {
 }
 
 func TestFetch_emptyResponse_returnsTrivial(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(overhead{Count: 0, Satellites: nil})
-	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
+	apitest.Serve(t, &apiURL, apitest.JSON(overhead{Count: 0, Satellites: nil}))
 
 	_, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {
@@ -201,20 +170,12 @@ func TestFetch_emptyResponse_returnsTrivial(t *testing.T) {
 }
 
 func TestFetch_rowLengths(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(overhead{
-			Count: 1,
-			Satellites: []satellite{
-				{Name: "GPS IIR-M (1)", Category: "GPS", ElevationDeg: 72, Direction: "SE"},
-			},
-		})
+	apitest.Serve(t, &apiURL, apitest.JSON(overhead{
+		Count: 1,
+		Satellites: []satellite{
+			{Name: "GPS IIR-M (1)", Category: "GPS", ElevationDeg: 72, Direction: "SE"},
+		},
 	}))
-	defer srv.Close()
-
-	old := apiURL
-	apiURL = srv.URL
-	defer func() { apiURL = old }()
 
 	lines, trivial, err := Fetch(t.Context(), 37.7, -122.4)
 	if err != nil {

@@ -11,7 +11,9 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
-var apiURL = "https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/%d/%d"
+// apiURL is the events feed; the month and day are appended as path
+// segments. It is a variable so tests can fake it.
+var apiURL = "https://en.wikipedia.org/api/rest_v1/feed/onthisday/events"
 
 type wikiEvent struct {
 	Year int    `json:"year"`
@@ -24,7 +26,7 @@ type apiResponse struct {
 
 // Fetch returns a historical event that happened on the day of t.
 func Fetch(ctx context.Context, t time.Time) ([3]string, error) {
-	url := fmt.Sprintf(apiURL, t.Month(), t.Day())
+	url := fmt.Sprintf("%s/%d/%d", apiURL, t.Month(), t.Day())
 	var data apiResponse
 	if err := httpjson.Get(ctx, url, &data); err != nil {
 		return [3]string{}, fmt.Errorf("wikipedia api: %w", err)

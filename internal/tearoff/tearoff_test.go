@@ -1,17 +1,12 @@
 package tearoff
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
-
-var tileRe = regexp.MustCompile(`\{(\d+)\}|[A-Z0-9]`)
-
-func tileCount(s string) int {
-	return len(tileRe.FindAllString(s, -1))
-}
 
 func TestFormatRowLengths(t *testing.T) {
 	cases := []struct {
@@ -23,7 +18,7 @@ func TestFormatRowLengths(t *testing.T) {
 		date := time.Date(2025, 8, tc.day, 0, 0, 0, 0, time.UTC)
 		lines := Format(date)
 		for r, line := range lines {
-			got := tileCount(line)
+			got := layout.TileCount(line)
 			if got != 15 {
 				t.Errorf("day %d row %d: want 15 tiles, got %d (line=%q)", tc.day, r, got, line)
 			}
@@ -75,9 +70,9 @@ func TestRow2Centered(t *testing.T) {
 	if left != right {
 		t.Skip("multiple 1s in row2, centering test skipped")
 	}
-	leftTiles := tileCount(lines[1][:left])
+	leftTiles := layout.TileCount(lines[1][:left])
 	rightTilesStart := left + 1
-	rightTiles := tileCount(lines[1][rightTilesStart:])
+	rightTiles := layout.TileCount(lines[1][rightTilesStart:])
 	diff := leftTiles - rightTiles
 	if diff < -1 || diff > 1 {
 		t.Errorf("day 1 row2 not centered: %d left tiles, %d right tiles in %q", leftTiles, rightTiles, lines[1])

@@ -13,12 +13,11 @@ import (
 
 	"github.com/nicoleyson/vestaboard-note/internal/httpjson"
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
+	"github.com/nicoleyson/vestaboard-note/internal/openmeteo"
 )
 
-var (
-	apiBase = "https://api.discogs.com"
-	wmoURL  = "https://api.open-meteo.com/v1/forecast"
-)
+// apiBase is the Discogs API root. It is a variable so tests can fake it.
+var apiBase = "https://api.discogs.com"
 
 type collectionPage struct {
 	Pagination struct {
@@ -150,14 +149,11 @@ func Fetch(ctx context.Context, now time.Time, username, token string, lat, lon 
 }
 
 func fetchWMO(ctx context.Context, lat, lon float64) (int, error) {
-	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=weather_code", wmoURL, lat, lon)
-	var data struct {
-		Current struct {
-			WeatherCode int `json:"weather_code"`
-		} `json:"current"`
-	}
-	if err := httpjson.Get(ctx, url, &data); err != nil {
+	c, err := openmeteo.Current[struct {
+		WeatherCode int `json:"weather_code"`
+	}](ctx, openmeteo.ForecastURL, lat, lon)
+	if err != nil {
 		return 0, fmt.Errorf("open-meteo weather code: %w", err)
 	}
-	return data.Current.WeatherCode, nil
+	return c.WeatherCode, nil
 }

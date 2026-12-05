@@ -2,8 +2,9 @@ package vestaboard
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
+
+	"github.com/nicoleyson/vestaboard-note/internal/apitest"
 )
 
 func TestCharCode(t *testing.T) {
@@ -92,14 +93,7 @@ func TestEncodeLinesTruncatesAt15(t *testing.T) {
 }
 
 func TestSendLines_success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	old := baseURL
-	baseURL = srv.URL
-	defer func() { baseURL = old }()
+	apitest.Serve(t, &baseURL, apitest.Status(http.StatusOK))
 
 	c := New("test-token")
 	lines := [3]string{"HELLO", "WORLD", "12345"}
@@ -109,14 +103,7 @@ func TestSendLines_success(t *testing.T) {
 }
 
 func TestSendLines_non2xxReturnsError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-	}))
-	defer srv.Close()
-
-	old := baseURL
-	baseURL = srv.URL
-	defer func() { baseURL = old }()
+	apitest.Serve(t, &baseURL, apitest.Status(http.StatusUnauthorized))
 
 	c := New("bad-token")
 	lines := [3]string{"A", "B", "C"}
