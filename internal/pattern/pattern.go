@@ -14,6 +14,8 @@ const (
 	cols = layout.Cols
 )
 
+type grid = layout.Codes
+
 var brightColors = []int{layout.Red, layout.Orange, layout.Yellow, layout.Green, layout.Blue, layout.Violet}
 
 var gradientPalettes = [][]int{
@@ -25,214 +27,155 @@ var gradientPalettes = [][]int{
 	{layout.Orange, layout.Yellow, layout.Green},
 }
 
+// generator draws a pattern from a palette of tile codes.
+type generator struct {
+	draw func(pal []int) grid
+	// palette picks colors when no theme supplies them.
+	palette func() []int
+}
+
+var generators = map[string]generator{
+	"stripes":  {stripes, func() []int { return distinctColors(2 + rand.Intn(3)) }},
+	"checker":  {checker, func() []int { return distinctColors(2) }},
+	"bars":     {bars, func() []int { return distinctColors(rows) }},
+	"fade":     {fade, func() []int { return gradientPalettes[rand.Intn(len(gradientPalettes))] }},
+	"diagonal": {diagonal, func() []int { return distinctColors(2) }},
+	"hearts":   {hearts, func() []int { return distinctColors(1) }},
+	"confetti": {confetti, confettiColors},
+	"sparkle":  {sparkle, sparkleColors},
+	"pulse":    {pulse, func() []int { return distinctColors(3) }},
+	"rainbow":  {rainbow, func() []int { return brightColors }},
+}
+
 // Names lists the patterns Generate accepts.
 var Names = []string{
 	"stripes", "checker", "bars", "fade", "diagonal",
 	"hearts", "confetti", "sparkle", "pulse", "rainbow",
 }
 
-type grid = layout.Codes
-
-func pick(palette []int) int {
-	return palette[rand.Intn(len(palette))]
+// Generate renders the named pattern with random colors.
+func Generate(name string) ([3]string, error) {
+	g, ok := generators[name]
+	if !ok {
+		return [3]string{}, fmt.Errorf("unknown pattern %q (available: %s)", name, strings.Join(Names, ", "))
+	}
+	return g.draw(g.palette()).Lines(), nil
 }
 
-func twoDistinct(palette []int) (int, int) {
-	a := pick(palette)
-	b := pick(palette)
-	for b == a && len(palette) > 1 {
-		b = pick(palette)
-	}
-	return a, b
+// Random renders a randomly chosen pattern.
+func Random() [3]string {
+	g := generators[Names[rand.Intn(len(Names))]]
+	return g.draw(g.palette()).Lines()
 }
 
-func stripes() grid {
-	var g grid
-	numColors := 2 + rand.Intn(3)
-	palette := make([]int, numColors)
-	used := pick(brightColors)
-	palette[0] = used
-	for i := 1; i < numColors; i++ {
-		c := pick(brightColors)
-		for c == palette[i-1] {
-			c = pick(brightColors)
-		}
-		palette[i] = c
+// Palettes.
+
+// distinctColors returns n different bright colors in random order.
+func distinctColors(n int) []int {
+	perm := rand.Perm(len(brightColors))
+	pal := make([]int, n)
+	for i := range pal {
+		pal[i] = brightColors[perm[i]]
 	}
-	width := 1 + rand.Intn(3)
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			g[r][c] = palette[(c/width)%numColors]
-		}
-	}
-	return g
+	return pal
 }
 
-func checker() grid {
-	var g grid
-	a, b := twoDistinct(brightColors)
-	size := 1 + rand.Intn(2)
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			if ((r/size)+(c/size))%2 == 0 {
-				g[r][c] = a
-			} else {
-				g[r][c] = b
-			}
-		}
+// confettiColors is every bright color plus the letters A-Z.
+func confettiColors() []int {
+	pal := append([]int(nil), brightColors...)
+	for letter := 1; letter <= 26; letter++ {
+		pal = append(pal, letter)
 	}
-	return g
+	return pal
 }
 
-func bars() grid {
-	var g grid
-	colors := make([]int, rows)
-	colors[0] = pick(brightColors)
-	for i := 1; i < rows; i++ {
-		c := pick(brightColors)
-		for c == colors[i-1] {
-			c = pick(brightColors)
-		}
-		colors[i] = c
-	}
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			g[r][c] = colors[r]
-		}
-	}
-	return g
-}
-
-func fade() grid {
-	var g grid
-	palette := gradientPalettes[rand.Intn(len(gradientPalettes))]
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			idx := c * len(palette) / cols
-			g[r][c] = palette[idx]
-		}
-	}
-	return g
-}
-
-func diagonal() grid {
-	var g grid
-	a, b := twoDistinct(brightColors)
-	width := 2 + rand.Intn(3)
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			if ((r+c)/width)%2 == 0 {
-				g[r][c] = a
-			} else {
-				g[r][c] = b
-			}
-		}
-	}
-	return g
-}
-
-func hearts() grid {
-	var g grid
-	bg := pick(brightColors)
-	density := 3 + rand.Intn(5)
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			g[r][c] = bg
-		}
-	}
-	placed := 0
-	attempts := 0
-	for placed < density && attempts < 100 {
-		r := rand.Intn(rows)
-		c := rand.Intn(cols)
-		if g[r][c] == bg {
-			g[r][c] = layout.Heart
-			placed++
-		}
-		attempts++
-	}
-	return g
-}
-
-func confetti() grid {
-	var g grid
-	letters := []int{}
-	for i := 1; i <= 26; i++ {
-		letters = append(letters, i)
-	}
-	all := append(append([]int{}, brightColors...), letters...)
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			g[r][c] = all[rand.Intn(len(all))]
-		}
-	}
-	return g
-}
-
-func sparkle() grid {
-	var g grid
+// sparkleColors puts bright sparks on a dark background (the last entry).
+func sparkleColors() []int {
 	bg := layout.Black
 	if rand.Intn(2) == 0 {
 		bg = layout.Violet
 	}
-	density := 4 + rand.Intn(6)
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			g[r][c] = bg
+	return []int{layout.Yellow, layout.White, layout.Orange, layout.Heart, bg}
+}
+
+// Generators.
+
+// fill builds a grid by calling f for every tile.
+func fill(f func(r, c int) int) grid {
+	var g grid
+	for r := range rows {
+		for c := range cols {
+			g[r][c] = f(r, c)
 		}
 	}
-	placed := 0
-	attempts := 0
-	sparklePalette := []int{layout.Yellow, layout.White, layout.Orange, layout.Heart}
-	for placed < density && attempts < 100 {
-		r := rand.Intn(rows)
-		c := rand.Intn(cols)
+	return g
+}
+
+// scatter sets up to n random background tiles of g to colors from spark.
+func scatter(g grid, bg, n int, spark func() int) grid {
+	for placed, attempts := 0, 0; placed < n && attempts < 100; attempts++ {
+		r, c := rand.Intn(rows), rand.Intn(cols)
 		if g[r][c] == bg {
-			g[r][c] = sparklePalette[rand.Intn(len(sparklePalette))]
+			g[r][c] = spark()
 			placed++
 		}
-		attempts++
 	}
 	return g
 }
 
-func pulse() grid {
-	var g grid
-	center := pick(brightColors)
-	mid := pick(brightColors)
-	for mid == center {
-		mid = pick(brightColors)
-	}
-	outer := pick(brightColors)
-	for outer == center || outer == mid {
-		outer = pick(brightColors)
-	}
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			distFromCenter := abs(c - cols/2)
-			switch {
-			case distFromCenter <= 2:
-				g[r][c] = center
-			case distFromCenter <= 5:
-				g[r][c] = mid
-			default:
-				g[r][c] = outer
-			}
-		}
-	}
-	return g
+func stripes(pal []int) grid {
+	width := 1 + rand.Intn(3)
+	return fill(func(_, c int) int { return pal[(c/width)%len(pal)] })
 }
 
-func rainbow() grid {
-	var g grid
-	spectrum := []int{layout.Red, layout.Orange, layout.Yellow, layout.Green, layout.Blue, layout.Violet}
-	offset := rand.Intn(len(spectrum))
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			g[r][c] = spectrum[(c/3+offset)%len(spectrum)]
-		}
+func checker(pal []int) grid {
+	size := 1 + rand.Intn(2)
+	return fill(func(r, c int) int { return pal[(r/size+c/size)%len(pal)] })
+}
+
+func bars(pal []int) grid {
+	return fill(func(r, _ int) int { return pal[r%len(pal)] })
+}
+
+func fade(pal []int) grid {
+	return fill(func(_, c int) int { return pal[c*len(pal)/cols] })
+}
+
+func diagonal(pal []int) grid {
+	width := 2 + rand.Intn(3)
+	return fill(func(r, c int) int { return pal[((r+c)/width)%len(pal)] })
+}
+
+// hearts scatters hearts over the first palette color.
+func hearts(pal []int) grid {
+	bg := pal[0]
+	g := fill(func(int, int) int { return bg })
+	return scatter(g, bg, 3+rand.Intn(5), func() int { return layout.Heart })
+}
+
+func confetti(pal []int) grid {
+	return fill(func(int, int) int { return pal[rand.Intn(len(pal))] })
+}
+
+// sparkle scatters the other palette colors over the last one.
+func sparkle(pal []int) grid {
+	if len(pal) < 2 {
+		return stripes(pal)
 	}
-	return g
+	bg, sparks := pal[len(pal)-1], pal[:len(pal)-1]
+	g := fill(func(int, int) int { return bg })
+	return scatter(g, bg, 4+rand.Intn(6), func() int { return sparks[rand.Intn(len(sparks))] })
+}
+
+// pulse draws rings of color, three columns wide, out from the center.
+func pulse(pal []int) grid {
+	return fill(func(_, c int) int { return pal[(abs(c-cols/2)/3)%len(pal)] })
+}
+
+// rainbow cycles through the palette in stripes three columns wide.
+func rainbow(pal []int) grid {
+	offset := rand.Intn(len(pal))
+	return fill(func(_, c int) int { return pal[(c/3+offset)%len(pal)] })
 }
 
 func abs(x int) int {
@@ -240,40 +183,4 @@ func abs(x int) int {
 		return -x
 	}
 	return x
-}
-
-// Generate renders the named pattern with a random palette.
-func Generate(name string) ([3]string, error) {
-	var g grid
-	switch name {
-	case "stripes":
-		g = stripes()
-	case "checker":
-		g = checker()
-	case "bars":
-		g = bars()
-	case "fade":
-		g = fade()
-	case "diagonal":
-		g = diagonal()
-	case "hearts":
-		g = hearts()
-	case "confetti":
-		g = confetti()
-	case "sparkle":
-		g = sparkle()
-	case "pulse":
-		g = pulse()
-	case "rainbow":
-		g = rainbow()
-	default:
-		return [3]string{}, fmt.Errorf("unknown pattern %q — available: %s", name, strings.Join(Names, ", "))
-	}
-	return g.Lines(), nil
-}
-
-// Random renders a randomly chosen pattern.
-func Random() [3]string {
-	lines, _ := Generate(Names[rand.Intn(len(Names))])
-	return lines
 }

@@ -29,47 +29,47 @@ func assertCurrentLines(t *testing.T, name string, lines [3]string) {
 }
 
 func TestStripesP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "stripesP", stripesP([]int{layout.Red, layout.White}).Lines())
+	assertCurrentLines(t, "stripesP", stripes([]int{layout.Red, layout.White}).Lines())
 }
 
 func TestCheckerP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "checkerP", checkerP([]int{layout.Blue, layout.White}).Lines())
+	assertCurrentLines(t, "checkerP", checker([]int{layout.Blue, layout.White}).Lines())
 }
 
 func TestBarsP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "barsP", barsP([]int{layout.Green, layout.White, layout.Red}).Lines())
+	assertCurrentLines(t, "barsP", bars([]int{layout.Green, layout.White, layout.Red}).Lines())
 }
 
 func TestFadeP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "fadeP", fadeP([]int{layout.Yellow, layout.Orange, layout.Red}).Lines())
+	assertCurrentLines(t, "fadeP", fade([]int{layout.Yellow, layout.Orange, layout.Red}).Lines())
 }
 
 func TestDiagonalP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "diagonalP", diagonalP([]int{layout.Blue, layout.Violet}).Lines())
+	assertCurrentLines(t, "diagonalP", diagonal([]int{layout.Blue, layout.Violet}).Lines())
 }
 
 func TestHeartsP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "heartsP", heartsP([]int{layout.Red, layout.Heart, layout.White}).Lines())
+	assertCurrentLines(t, "heartsP", hearts([]int{layout.Red, layout.Heart, layout.White}).Lines())
 }
 
 func TestConfettiP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "confettiP", confettiP([]int{layout.Red, layout.Yellow, layout.Green, layout.Blue, layout.Violet}).Lines())
+	assertCurrentLines(t, "confettiP", confetti([]int{layout.Red, layout.Yellow, layout.Green, layout.Blue, layout.Violet}).Lines())
 }
 
 func TestSparkleP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "sparkleP", sparkleP([]int{layout.White, layout.Violet}).Lines())
+	assertCurrentLines(t, "sparkleP", sparkle([]int{layout.White, layout.Violet}).Lines())
 }
 
 func TestSparkleP_singleColor(t *testing.T) {
-	assertCurrentLines(t, "sparkleP-single", sparkleP([]int{layout.White}).Lines())
+	assertCurrentLines(t, "sparkleP-single", sparkle([]int{layout.White}).Lines())
 }
 
 func TestRainbowP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "rainbowP", rainbowP([]int{layout.Violet, layout.Yellow, layout.Green}).Lines())
+	assertCurrentLines(t, "rainbowP", rainbow([]int{layout.Violet, layout.Yellow, layout.Green}).Lines())
 }
 
 func TestPulseP_tileCounts(t *testing.T) {
-	assertCurrentLines(t, "pulseP", pulseP([]int{layout.Blue, layout.White}).Lines())
+	assertCurrentLines(t, "pulseP", pulse([]int{layout.Blue, layout.White}).Lines())
 }
 
 func TestRenderWithTheme_allPatternNames(t *testing.T) {

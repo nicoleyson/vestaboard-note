@@ -74,3 +74,14 @@ func TestNamesNotEmpty(t *testing.T) {
 		t.Error("Names is empty")
 	}
 }
+
+func TestNamesMatchGenerators(t *testing.T) {
+	if len(Names) != len(generators) {
+		t.Errorf("Names has %d entries, generators %d", len(Names), len(generators))
+	}
+	for _, n := range Names {
+		if _, ok := generators[n]; !ok {
+			t.Errorf("Names lists %q with no generator", n)
+		}
+	}
+}
