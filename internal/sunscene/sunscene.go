@@ -14,15 +14,7 @@ const (
 	rows = layout.Rows
 )
 
-const (
-	red    = 63
-	orange = 64
-	yellow = 65
-	blue   = 67
-	violet = 68
-	white  = 69
-	black  = 70
-)
+const ()
 
 // sunRow maps 0–1 daylight progress to a board row (0=top, 2=bottom).
 // The sun sits at the bottom near dawn/dusk, rises to mid-sky through the
@@ -42,28 +34,28 @@ func rowColor(r, sr int, progress float64) int {
 	switch {
 	case progress < 0.05 || progress > 0.97:
 		if r == sr {
-			return red
+			return layout.Red
 		}
-		return black
+		return layout.Black
 	case progress < 0.25 || progress > 0.75:
 		switch r {
 		case 0:
-			return violet
+			return layout.Violet
 		case 1:
-			return orange
+			return layout.Orange
 		default:
-			return red
+			return layout.Red
 		}
 	case progress < 0.35 || progress > 0.65:
 		if r == 0 {
-			return blue
+			return layout.Blue
 		}
-		return orange
+		return layout.Orange
 	default:
 		if r < 2 {
-			return blue
+			return layout.Blue
 		}
-		return orange
+		return layout.Orange
 	}
 }
 
@@ -78,9 +70,9 @@ func renderDay(progress float64) [3]string {
 		}
 	}
 
-	g[sr][7] = yellow
-	g[sr][6] = orange
-	g[sr][8] = orange
+	g[sr][7] = layout.Yellow
+	g[sr][6] = layout.Orange
+	g[sr][8] = layout.Orange
 
 	return g.Lines()
 }
@@ -89,15 +81,15 @@ func renderDay(progress float64) [3]string {
 // The moon row always gets violet so the white disc reads clearly against it.
 func nightRowColor(r, mr int, progress float64) int {
 	if r == mr {
-		return violet
+		return layout.Violet
 	}
 	if r < mr {
 		if progress < 0.20 || progress > 0.80 {
-			return violet
+			return layout.Violet
 		}
-		return black
+		return layout.Black
 	}
-	return violet
+	return layout.Violet
 }
 
 func renderNight(progress float64) [3]string {
@@ -111,9 +103,9 @@ func renderNight(progress float64) [3]string {
 		}
 	}
 
-	g[mr][7] = white
-	g[mr][6] = violet
-	g[mr][8] = violet
+	g[mr][7] = layout.White
+	g[mr][6] = layout.Violet
+	g[mr][8] = layout.Violet
 
 	return g.Lines()
 }

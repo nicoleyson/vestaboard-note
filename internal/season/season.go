@@ -25,10 +25,10 @@ type seasonInfo struct {
 }
 
 var seasonData = map[Season]seasonInfo{
-	Spring: {color: 66, name: "SPRING"},
-	Summer: {color: 65, name: "SUMMER"},
-	Fall:   {color: 64, name: "FALL"},
-	Winter: {color: 69, name: "WINTER"},
+	Spring: {color: layout.Green, name: "SPRING"},
+	Summer: {color: layout.Yellow, name: "SUMMER"},
+	Fall:   {color: layout.Orange, name: "FALL"},
+	Winter: {color: layout.White, name: "WINTER"},
 }
 
 func progressLabel(s Season, progress float64) string {
@@ -119,11 +119,7 @@ func Format(t time.Time) [3]string {
 	color := info.color
 
 	if progress >= 0.988 {
-		return [3]string{
-			layout.ColorRow(color),
-			layout.Center("LAST DAY", layout.Cols),
-			layout.Center("OF "+info.name, layout.Cols),
-		}
+		return layout.Card(color, "LAST DAY", "OF "+info.name)
 	}
 
 	return [3]string{

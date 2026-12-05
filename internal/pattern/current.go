@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/holiday"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 	"github.com/nicoleyson/vestaboard-note/internal/season"
 )
 
@@ -68,24 +69,24 @@ var holidayPatterns = map[string][]string{
 
 var seasonThemes = map[season.Season][]theme{
 	season.Spring: {
-		{[]int{cGreen, cWhite, cYellow}, []string{"hearts", "fade", "stripes"}},
-		{[]int{cGreen, cYellow, cHeart}, []string{"hearts", "confetti", "checker"}},
-		{[]int{cGreen, cWhite}, []string{"stripes", "bars", "fade"}},
+		{[]int{layout.Green, layout.White, layout.Yellow}, []string{"hearts", "fade", "stripes"}},
+		{[]int{layout.Green, layout.Yellow, layout.Heart}, []string{"hearts", "confetti", "checker"}},
+		{[]int{layout.Green, layout.White}, []string{"stripes", "bars", "fade"}},
 	},
 	season.Summer: {
-		{[]int{cYellow, cOrange}, []string{"fade", "rainbow", "bars"}},
-		{[]int{cYellow, cOrange, cRed}, []string{"stripes", "diagonal", "fade"}},
-		{[]int{cBlue, cYellow}, []string{"checker", "stripes", "diagonal"}},
+		{[]int{layout.Yellow, layout.Orange}, []string{"fade", "rainbow", "bars"}},
+		{[]int{layout.Yellow, layout.Orange, layout.Red}, []string{"stripes", "diagonal", "fade"}},
+		{[]int{layout.Blue, layout.Yellow}, []string{"checker", "stripes", "diagonal"}},
 	},
 	season.Fall: {
-		{[]int{cOrange, cYellow}, []string{"fade", "diagonal", "stripes"}},
-		{[]int{cOrange, cRed, cYellow}, []string{"diagonal", "checker", "bars"}},
-		{[]int{cOrange, cBlack}, []string{"diagonal", "checker", "stripes"}},
+		{[]int{layout.Orange, layout.Yellow}, []string{"fade", "diagonal", "stripes"}},
+		{[]int{layout.Orange, layout.Red, layout.Yellow}, []string{"diagonal", "checker", "bars"}},
+		{[]int{layout.Orange, layout.Black}, []string{"diagonal", "checker", "stripes"}},
 	},
 	season.Winter: {
-		{[]int{cWhite, cViolet}, []string{"sparkle", "bars", "stripes"}},
-		{[]int{cBlue, cWhite}, []string{"stripes", "checker", "fade"}},
-		{[]int{cWhite, cBlue, cViolet}, []string{"sparkle", "fade", "diagonal"}},
+		{[]int{layout.White, layout.Violet}, []string{"sparkle", "bars", "stripes"}},
+		{[]int{layout.Blue, layout.White}, []string{"stripes", "checker", "fade"}},
+		{[]int{layout.White, layout.Blue, layout.Violet}, []string{"sparkle", "fade", "diagonal"}},
 	},
 }
 
@@ -218,7 +219,7 @@ func heartsP(pal []int) grid {
 		r := rand.Intn(rows)
 		c := rand.Intn(cols)
 		if g[r][c] == bg {
-			g[r][c] = cHeart
+			g[r][c] = layout.Heart
 			placed++
 		}
 		attempts++

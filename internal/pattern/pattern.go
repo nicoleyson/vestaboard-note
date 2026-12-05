@@ -12,27 +12,17 @@ import (
 const (
 	rows = layout.Rows
 	cols = layout.Cols
-
-	cRed    = 63
-	cOrange = 64
-	cYellow = 65
-	cGreen  = 66
-	cBlue   = 67
-	cViolet = 68
-	cWhite  = 69
-	cBlack  = 70
-	cHeart  = 62
 )
 
-var brightColors = []int{cRed, cOrange, cYellow, cGreen, cBlue, cViolet}
+var brightColors = []int{layout.Red, layout.Orange, layout.Yellow, layout.Green, layout.Blue, layout.Violet}
 
 var gradientPalettes = [][]int{
-	{cYellow, cOrange, cRed},
-	{cBlue, cViolet, cRed},
-	{cGreen, cBlue, cViolet},
-	{cYellow, cGreen, cBlue},
-	{cRed, cViolet, cBlue},
-	{cOrange, cYellow, cGreen},
+	{layout.Yellow, layout.Orange, layout.Red},
+	{layout.Blue, layout.Violet, layout.Red},
+	{layout.Green, layout.Blue, layout.Violet},
+	{layout.Yellow, layout.Green, layout.Blue},
+	{layout.Red, layout.Violet, layout.Blue},
+	{layout.Orange, layout.Yellow, layout.Green},
 }
 
 // Names lists the patterns Generate accepts.
@@ -156,7 +146,7 @@ func hearts() grid {
 		r := rand.Intn(rows)
 		c := rand.Intn(cols)
 		if g[r][c] == bg {
-			g[r][c] = cHeart
+			g[r][c] = layout.Heart
 			placed++
 		}
 		attempts++
@@ -181,9 +171,9 @@ func confetti() grid {
 
 func sparkle() grid {
 	var g grid
-	bg := cBlack
+	bg := layout.Black
 	if rand.Intn(2) == 0 {
-		bg = cViolet
+		bg = layout.Violet
 	}
 	density := 4 + rand.Intn(6)
 	for r := 0; r < rows; r++ {
@@ -193,7 +183,7 @@ func sparkle() grid {
 	}
 	placed := 0
 	attempts := 0
-	sparklePalette := []int{cYellow, cWhite, cOrange, cHeart}
+	sparklePalette := []int{layout.Yellow, layout.White, layout.Orange, layout.Heart}
 	for placed < density && attempts < 100 {
 		r := rand.Intn(rows)
 		c := rand.Intn(cols)
@@ -235,7 +225,7 @@ func pulse() grid {
 
 func rainbow() grid {
 	var g grid
-	spectrum := []int{cRed, cOrange, cYellow, cGreen, cBlue, cViolet}
+	spectrum := []int{layout.Red, layout.Orange, layout.Yellow, layout.Green, layout.Blue, layout.Violet}
 	offset := rand.Intn(len(spectrum))
 	for r := 0; r < rows; r++ {
 		for c := 0; c < cols; c++ {

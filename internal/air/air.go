@@ -30,26 +30,22 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	label, color := classify(aqi)
 
 	trivial := label == "GOOD"
-	return [3]string{
-		layout.ColorRow(color),
-		layout.Center(fmt.Sprintf("AQI %d", aqi), layout.Cols),
-		layout.Center(label, layout.Cols),
-	}, trivial, nil
+	return layout.Card(color, fmt.Sprintf("AQI %d", aqi), label), trivial, nil
 }
 
 func classify(aqi int) (label string, color int) {
 	switch {
 	case aqi <= 50:
-		return "GOOD", 66
+		return "GOOD", layout.Green
 	case aqi <= 100:
-		return "MODERATE", 65
+		return "MODERATE", layout.Yellow
 	case aqi <= 150:
-		return "UNHEALTHY+", 64
+		return "UNHEALTHY+", layout.Orange
 	case aqi <= 200:
-		return "UNHEALTHY", 63
+		return "UNHEALTHY", layout.Red
 	case aqi <= 300:
-		return "VERY UNHLTHY", 68
+		return "VERY UNHLTHY", layout.Violet
 	default:
-		return "HAZARDOUS", 70
+		return "HAZARDOUS", layout.Black
 	}
 }

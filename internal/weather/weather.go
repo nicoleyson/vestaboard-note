@@ -72,24 +72,24 @@ var phenomena = []struct {
 	codes []string
 	cond  condition
 }{
-	{[]string{"TS"}, condition{"THUNDERSTORM", 68}},
-	{[]string{"FZRA", "FZDZ"}, condition{"FREEZING RAIN", 69}},
-	{[]string{"BLSN"}, condition{"BLIZZARD", 69}},
-	{[]string{"RASN", "SNRA"}, condition{"RAIN AND SNOW", 69}},
-	{[]string{"SN", "SHSN", "SG", "PL"}, condition{"SNOW", 69}},
-	{[]string{"SHRA"}, condition{"SHOWERS", 67}},
-	{[]string{"RA", "DZ"}, condition{"RAIN", 67}},
-	{[]string{"FG", "BR", "HZ"}, condition{"FOG", 69}},
+	{[]string{"TS"}, condition{"THUNDERSTORM", layout.Violet}},
+	{[]string{"FZRA", "FZDZ"}, condition{"FREEZING RAIN", layout.White}},
+	{[]string{"BLSN"}, condition{"BLIZZARD", layout.White}},
+	{[]string{"RASN", "SNRA"}, condition{"RAIN AND SNOW", layout.White}},
+	{[]string{"SN", "SHSN", "SG", "PL"}, condition{"SNOW", layout.White}},
+	{[]string{"SHRA"}, condition{"SHOWERS", layout.Blue}},
+	{[]string{"RA", "DZ"}, condition{"RAIN", layout.Blue}},
+	{[]string{"FG", "BR", "HZ"}, condition{"FOG", layout.White}},
 }
 
 var cloudCover = map[string]condition{
-	"OVC": {"OVERCAST", 69},
-	"BKN": {"CLOUDY", 69},
-	"SCT": {"PARTLY CLOUDY", 69},
-	"FEW": {"MOSTLY CLEAR", 65},
+	"OVC": {"OVERCAST", layout.White},
+	"BKN": {"CLOUDY", layout.White},
+	"SCT": {"PARTLY CLOUDY", layout.White},
+	"FEW": {"MOSTLY CLEAR", layout.Yellow},
 }
 
-var clearSky = condition{"CLEAR", 65}
+var clearSky = condition{"CLEAR", layout.Yellow}
 
 // conditionFromMetar describes a METAR observation, preferring present
 // weather (rain, snow, ...) over cloud cover.
@@ -153,7 +153,5 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 	}
 
 	cond := conditionFromMetar(obs.Cover, obs.RawOb)
-	lines := layout.Centered("", fmt.Sprintf("%.0f%s %s", temp, unit, time.Now().Format("1/2")), cond.desc)
-	lines[0] = layout.ColorRow(cond.color)
-	return lines, nil
+	return layout.Card(cond.color, fmt.Sprintf("%.0f%s %s", temp, unit, time.Now().Format("1/2")), cond.desc), nil
 }

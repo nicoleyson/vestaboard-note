@@ -28,24 +28,20 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 	idx := data.Current.UVIndex
 	label, color := classify(idx)
 
-	return [3]string{
-		layout.ColorRow(color),
-		layout.Center(fmt.Sprintf("UV INDEX %.0f", idx), layout.Cols),
-		layout.Center(label, layout.Cols),
-	}, nil
+	return layout.Card(color, fmt.Sprintf("UV INDEX %.0f", idx), label), nil
 }
 
 func classify(idx float64) (label string, color int) {
 	switch {
 	case idx < 3:
-		return "LOW", 66
+		return "LOW", layout.Green
 	case idx < 6:
-		return "MODERATE", 65
+		return "MODERATE", layout.Yellow
 	case idx < 8:
-		return "HIGH", 64
+		return "HIGH", layout.Orange
 	case idx < 11:
-		return "VERY HIGH", 63
+		return "VERY HIGH", layout.Red
 	default:
-		return "EXTREME", 68
+		return "EXTREME", layout.Violet
 	}
 }

@@ -10,9 +10,7 @@ import (
 )
 
 const (
-	cGreen = 66
-	cWhite = 69
-	cols   = layout.Cols
+	cols = layout.Cols
 )
 
 var weekdays = map[time.Weekday]int{
@@ -35,9 +33,9 @@ func progressBar(elapsedTiles int) string {
 	var b strings.Builder
 	for i := 0; i < cols; i++ {
 		if i < elapsedTiles {
-			fmt.Fprintf(&b, "{%d}", cGreen)
+			fmt.Fprintf(&b, "{%d}", layout.Green)
 		} else {
-			fmt.Fprintf(&b, "{%d}", cWhite)
+			fmt.Fprintf(&b, "{%d}", layout.White)
 		}
 	}
 	return b.String()
@@ -57,7 +55,7 @@ func Format(t time.Time) [3]string {
 	dayName := strings.ToUpper(t.Weekday().String())
 
 	return [3]string{
-		layout.ColorRow(cGreen),
+		layout.ColorRow(layout.Green),
 		layout.Center(dayName, cols),
 		progressBar(elapsedTiles),
 	}

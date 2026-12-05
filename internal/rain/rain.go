@@ -32,19 +32,11 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	mm := data.Current.Precipitation
 	intensity, color := classify(mm)
 
-	var row2 string
+	amount := "DRY"
 	if mm > 0 {
-		row2 = layout.Center(fmt.Sprintf("RAIN %.1fMM", mm), layout.Cols)
-	} else {
-		row2 = layout.Center("DRY", layout.Cols)
+		amount = fmt.Sprintf("RAIN %.1fMM", mm)
 	}
-
-	trivial := intensity == "NONE"
-	return [3]string{
-		layout.ColorRow(color),
-		row2,
-		layout.Center(intensity, layout.Cols),
-	}, trivial, nil
+	return layout.Card(color, amount, intensity), intensity == "NONE", nil
 }
 
 // classify returns an intensity label and a Vestaboard color code based on
@@ -53,12 +45,12 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 func classify(mm float64) (label string, color int) {
 	switch {
 	case mm >= 4.0:
-		return "HEAVY", 67
+		return "HEAVY", layout.Blue
 	case mm >= 1.0:
-		return "MODERATE", 67
+		return "MODERATE", layout.Blue
 	case mm > 0:
-		return "LIGHT", 67
+		return "LIGHT", layout.Blue
 	default:
-		return "NONE", 65
+		return "NONE", layout.Yellow
 	}
 }

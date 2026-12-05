@@ -3,7 +3,6 @@ package suntime
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
@@ -27,29 +26,10 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, error) {
 		}
 	}
 
-	var label, timeStr string
-	var color int
-	var eventTime time.Time
-
+	label, color, at := "SUNSET", layout.Orange, set
 	if now.Before(rise) {
-		label = "SUNRISE"
-		color = 65
-		eventTime = rise
-	} else {
-		label = "SUNSET"
-		color = 64
-		eventTime = set
+		label, color, at = "SUNRISE", layout.Yellow, rise
 	}
-
-	timeStr = eventTime.Local().Format("3:04PM")
-	dateStr := eventTime.Local().Format("Mon Jan 2")
-
-	row2 := layout.Center(fmt.Sprintf("%s %s", label, timeStr), layout.Cols)
-	row3 := layout.Center(dateStr, layout.Cols)
-
-	return [3]string{
-		layout.ColorRow(color),
-		row2,
-		row3,
-	}, nil
+	at = at.In(now.Location())
+	return layout.Card(color, label+" "+at.Format("3:04PM"), at.Format("Mon Jan 2")), nil
 }

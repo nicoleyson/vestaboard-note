@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	colorLit  = 65
-	colorDark = 70
+	colorLit  = layout.Yellow
+	colorDark = layout.Black
 )
 
 // Phase describes the moon at a point in time.

@@ -51,21 +51,12 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 		return trivialResult(), true, nil
 	}
 
-	name := cleanName(best.Name)
-	row2 := layout.Center(name, layout.Cols)
 	dir := best.Direction
 	if runes := []rune(dir); len(runes) > 2 {
 		dir = string(runes[:2])
 	}
-	row3 := layout.Center(fmt.Sprintf("%d DEG %s", int(best.ElevationDeg), dir), layout.Cols)
-
-	colorCode := colorForCategory(best.Category)
-	lines := [3]string{
-		layout.ColorRow(colorCode),
-		row2,
-		row3,
-	}
-	return lines, false, nil
+	position := fmt.Sprintf("%d DEG %s", int(best.ElevationDeg), dir)
+	return layout.Card(colorForCategory(best.Category), cleanName(best.Name), position), false, nil
 }
 
 func pickBest(sats []satellite) *satellite {
@@ -93,16 +84,14 @@ func cleanName(name string) string {
 func colorForCategory(cat string) int {
 	switch cat {
 	case "GPS":
-		return 66 // green
+		return layout.Green
 	case "IRIDIUM":
-		return 67 // blue
+		return layout.Blue
 	default:
-		return 68 // violet — ISS, weather sats, science sats
+		return layout.Violet // ISS, weather sats, science sats
 	}
 }
 
 func trivialResult() [3]string {
-	lines := layout.Centered("", "NO SATELLITES", "OVERHEAD NOW")
-	lines[0] = layout.ColorRow(70) // black
-	return lines
+	return layout.Card(layout.Black, "NO SATELLITES", "OVERHEAD NOW")
 }

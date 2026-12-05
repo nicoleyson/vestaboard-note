@@ -36,11 +36,7 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	label, color := classify(dominantVal)
 
 	trivial := label == "LOW"
-	return [3]string{
-		layout.ColorRow(color),
-		layout.Center(fmt.Sprintf("POLLEN %s", label), layout.Cols),
-		layout.Center(dominant, layout.Cols),
-	}, trivial, nil
+	return layout.Card(color, fmt.Sprintf("POLLEN %s", label), dominant), trivial, nil
 }
 
 func dominantType(grass, tree, weed float64) (name string, val float64) {
@@ -56,12 +52,12 @@ func dominantType(grass, tree, weed float64) (name string, val float64) {
 func classify(val float64) (label string, color int) {
 	switch {
 	case val < 10:
-		return "LOW", 66
+		return "LOW", layout.Green
 	case val < 50:
-		return "MODERATE", 65
+		return "MODERATE", layout.Yellow
 	case val < 200:
-		return "HIGH", 64
+		return "HIGH", layout.Orange
 	default:
-		return "V.HIGH", 63
+		return "V.HIGH", layout.Red
 	}
 }

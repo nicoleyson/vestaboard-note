@@ -37,26 +37,20 @@ func Fetch(ctx context.Context, lat, lon float64) ([3]string, bool, error) {
 	label, color := classify(dpF)
 	trivial := label == "DRY"
 
-	row2 := layout.Center(fmt.Sprintf("DP %.0fF  RH %d%%", dpF, rh), layout.Cols)
-
-	return [3]string{
-		layout.ColorRow(color),
-		row2,
-		layout.Center(label, layout.Cols),
-	}, trivial, nil
+	return layout.Card(color, fmt.Sprintf("DP %.0fF  RH %d%%", dpF, rh), label), trivial, nil
 }
 
 func classify(dpF float64) (label string, color int) {
 	switch {
 	case dpF <= 55:
-		return "DRY", 66 // green
+		return "DRY", layout.Green
 	case dpF <= 60:
-		return "COMFY", 65 // yellow
+		return "COMFY", layout.Yellow
 	case dpF <= 65:
-		return "HUMID", 64 // orange
+		return "HUMID", layout.Orange
 	case dpF <= 70:
-		return "MUGGY", 63 // red
+		return "MUGGY", layout.Red
 	default:
-		return "OPPRESSIVE", 68 // pink/magenta
+		return "OPPRESSIVE", layout.Violet
 	}
 }

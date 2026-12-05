@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
+
 	"github.com/nicoleyson/vestaboard-note/internal/sunapi"
 )
 
@@ -41,54 +43,54 @@ func TestSunRow(t *testing.T) {
 
 func TestRowColor_midday(t *testing.T) {
 	// At solar noon (p=0.5), row 0 and 1 should be blue, row 2 orange
-	if c := rowColor(0, 0, 0.5); c != blue {
-		t.Errorf("rowColor(r=0, sr=0, p=0.5) = %d, want blue(%d)", c, blue)
+	if c := rowColor(0, 0, 0.5); c != layout.Blue {
+		t.Errorf("rowColor(r=0, sr=0, p=0.5) = %d, want layout.Blue(%d)", c, layout.Blue)
 	}
-	if c := rowColor(1, 0, 0.5); c != blue {
-		t.Errorf("rowColor(r=1, sr=0, p=0.5) = %d, want blue(%d)", c, blue)
+	if c := rowColor(1, 0, 0.5); c != layout.Blue {
+		t.Errorf("rowColor(r=1, sr=0, p=0.5) = %d, want layout.Blue(%d)", c, layout.Blue)
 	}
-	if c := rowColor(2, 0, 0.5); c != orange {
-		t.Errorf("rowColor(r=2, sr=0, p=0.5) = %d, want orange(%d)", c, orange)
+	if c := rowColor(2, 0, 0.5); c != layout.Orange {
+		t.Errorf("rowColor(r=2, sr=0, p=0.5) = %d, want layout.Orange(%d)", c, layout.Orange)
 	}
 }
 
 func TestRowColor_goldenHour(t *testing.T) {
 	// At golden hour (p=0.87), row 0 should be violet, row 2 should be red
-	if c := rowColor(0, 2, 0.87); c != violet {
-		t.Errorf("rowColor(r=0, sr=2, p=0.87) = %d, want violet(%d)", c, violet)
+	if c := rowColor(0, 2, 0.87); c != layout.Violet {
+		t.Errorf("rowColor(r=0, sr=2, p=0.87) = %d, want layout.Violet(%d)", c, layout.Violet)
 	}
-	if c := rowColor(2, 2, 0.87); c != red {
-		t.Errorf("rowColor(r=2, sr=2, p=0.87) = %d, want red(%d)", c, red)
+	if c := rowColor(2, 2, 0.87); c != layout.Red {
+		t.Errorf("rowColor(r=2, sr=2, p=0.87) = %d, want layout.Red(%d)", c, layout.Red)
 	}
 }
 
 func TestRowColor_deepDusk_sunRow(t *testing.T) {
 	// At deep dusk (p=0.98), sun row → red, other rows → black
 	sr := sunRow(0.98) // = 2
-	if c := rowColor(sr, sr, 0.98); c != red {
-		t.Errorf("rowColor(sunRow, sunRow, 0.98) = %d, want red(%d)", c, red)
+	if c := rowColor(sr, sr, 0.98); c != layout.Red {
+		t.Errorf("rowColor(sunRow, sunRow, 0.98) = %d, want layout.Red(%d)", c, layout.Red)
 	}
-	if c := rowColor(0, sr, 0.98); c != black {
-		t.Errorf("rowColor(0, sunRow, 0.98) = %d, want black(%d)", c, black)
+	if c := rowColor(0, sr, 0.98); c != layout.Black {
+		t.Errorf("rowColor(0, sunRow, 0.98) = %d, want layout.Black(%d)", c, layout.Black)
 	}
 }
 
 func TestNightRowColor(t *testing.T) {
 	// Moon row always violet
-	if c := nightRowColor(1, 1, 0.5); c != violet {
-		t.Errorf("moon row: got %d, want violet(%d)", c, violet)
+	if c := nightRowColor(1, 1, 0.5); c != layout.Violet {
+		t.Errorf("moon row: got %d, want layout.Violet(%d)", c, layout.Violet)
 	}
 	// Row below moon always violet
-	if c := nightRowColor(2, 1, 0.5); c != violet {
-		t.Errorf("row below moon: got %d, want violet(%d)", c, violet)
+	if c := nightRowColor(2, 1, 0.5); c != layout.Violet {
+		t.Errorf("row below moon: got %d, want layout.Violet(%d)", c, layout.Violet)
 	}
 	// Row above moon at deep night → black
-	if c := nightRowColor(0, 1, 0.5); c != black {
-		t.Errorf("row above moon at deep night: got %d, want black(%d)", c, black)
+	if c := nightRowColor(0, 1, 0.5); c != layout.Black {
+		t.Errorf("row above moon at deep night: got %d, want layout.Black(%d)", c, layout.Black)
 	}
 	// Row above moon near dusk → violet
-	if c := nightRowColor(0, 1, 0.10); c != violet {
-		t.Errorf("row above moon near dusk (p=0.10): got %d, want violet(%d)", c, violet)
+	if c := nightRowColor(0, 1, 0.10); c != layout.Violet {
+		t.Errorf("row above moon near dusk (p=0.10): got %d, want layout.Violet(%d)", c, layout.Violet)
 	}
 }
 
@@ -119,7 +121,7 @@ func TestRenderDay_sunDiscPresent(t *testing.T) {
 	lines := renderDay(0.5)
 	sunRowIdx := sunRow(0.5)                         // = 0
 	if !strings.Contains(lines[sunRowIdx], "{65}") { // yellow
-		t.Errorf("renderDay(0.5): expected yellow tile in sun row %d, got %q", sunRowIdx, lines[sunRowIdx])
+		t.Errorf("renderDay(0.5): expected layout.Yellow tile in sun row %d, got %q", sunRowIdx, lines[sunRowIdx])
 	}
 }
 
@@ -128,7 +130,7 @@ func TestRenderNight_moonDiscPresent(t *testing.T) {
 	lines := renderNight(0.5)
 	moonRowIdx := sunRow(0.5)                         // same logic, = 0
 	if !strings.Contains(lines[moonRowIdx], "{69}") { // white
-		t.Errorf("renderNight(0.5): expected white tile in moon row %d, got %q", moonRowIdx, lines[moonRowIdx])
+		t.Errorf("renderNight(0.5): expected layout.White tile in moon row %d, got %q", moonRowIdx, lines[moonRowIdx])
 	}
 }
 
