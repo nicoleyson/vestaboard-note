@@ -158,4 +158,3 @@ func TestFetch_fullSuccess(t *testing.T) {
 		}
 	}
 }
-

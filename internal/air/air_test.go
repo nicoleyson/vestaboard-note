@@ -141,5 +141,3 @@ func TestFetch_jsonDecodeError(t *testing.T) {
 		t.Error("expected error for malformed JSON response")
 	}
 }
-
-

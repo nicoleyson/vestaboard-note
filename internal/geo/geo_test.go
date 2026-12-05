@@ -34,4 +34,3 @@ func TestIsFahrenheitCountry(t *testing.T) {
 		}
 	}
 }
-

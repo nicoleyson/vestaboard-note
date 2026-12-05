@@ -23,10 +23,10 @@ var interestingCategories = map[string]bool{
 }
 
 type satellite struct {
-	Name        string  `json:"name"`
-	Category    string  `json:"category"`
+	Name         string  `json:"name"`
+	Category     string  `json:"category"`
 	ElevationDeg float64 `json:"elevation_deg"`
-	Direction   string  `json:"direction"`
+	Direction    string  `json:"direction"`
 }
 
 type overhead struct {

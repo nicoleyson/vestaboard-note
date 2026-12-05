@@ -277,4 +277,3 @@ func TestFetch_emptyCollection_returnsError(t *testing.T) {
 		t.Errorf("error should mention empty collection: %v", err)
 	}
 }
-

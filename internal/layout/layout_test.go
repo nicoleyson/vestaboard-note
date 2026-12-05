@@ -168,4 +168,3 @@ func TestWrap_longWordSplit(t *testing.T) {
 		t.Errorf("Wrap long word: reassembled = %q, want %q", combined, word)
 	}
 }
-

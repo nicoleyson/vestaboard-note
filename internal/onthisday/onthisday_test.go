@@ -165,4 +165,3 @@ func TestFetch_row3IsCentered(t *testing.T) {
 		t.Errorf("row3 should contain HI centered, got %q", row3)
 	}
 }
-

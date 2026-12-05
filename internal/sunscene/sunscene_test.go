@@ -23,13 +23,13 @@ func TestSunRow(t *testing.T) {
 		progress float64
 		wantRow  int
 	}{
-		{0.0, 2},   // deep dawn → bottom
-		{0.10, 2},  // early morning → bottom
-		{0.20, 1},  // morning → mid
-		{0.50, 0},  // solar noon → top
-		{0.80, 1},  // afternoon → mid
-		{0.90, 2},  // dusk → bottom
-		{1.0, 2},   // deep dusk → bottom
+		{0.0, 2},  // deep dawn → bottom
+		{0.10, 2}, // early morning → bottom
+		{0.20, 1}, // morning → mid
+		{0.50, 0}, // solar noon → top
+		{0.80, 1}, // afternoon → mid
+		{0.90, 2}, // dusk → bottom
+		{1.0, 2},  // deep dusk → bottom
 	}
 	for _, tc := range cases {
 		got := sunRow(tc.progress)
@@ -117,7 +117,7 @@ func TestRenderNight_tileCounts(t *testing.T) {
 func TestRenderDay_sunDiscPresent(t *testing.T) {
 	// At solar noon the sun disc (yellow center tile) should appear in row 0
 	lines := renderDay(0.5)
-	sunRowIdx := sunRow(0.5) // = 0
+	sunRowIdx := sunRow(0.5)                         // = 0
 	if !strings.Contains(lines[sunRowIdx], "{65}") { // yellow
 		t.Errorf("renderDay(0.5): expected yellow tile in sun row %d, got %q", sunRowIdx, lines[sunRowIdx])
 	}
@@ -126,7 +126,7 @@ func TestRenderDay_sunDiscPresent(t *testing.T) {
 func TestRenderNight_moonDiscPresent(t *testing.T) {
 	// At mid-night the moon disc (white) should appear in the moon row
 	lines := renderNight(0.5)
-	moonRowIdx := sunRow(0.5) // same logic, = 0
+	moonRowIdx := sunRow(0.5)                         // same logic, = 0
 	if !strings.Contains(lines[moonRowIdx], "{69}") { // white
 		t.Errorf("renderNight(0.5): expected white tile in moon row %d, got %q", moonRowIdx, lines[moonRowIdx])
 	}

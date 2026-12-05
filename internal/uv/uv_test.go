@@ -94,4 +94,3 @@ func TestFetch_jsonError(t *testing.T) {
 		t.Error("expected error for invalid JSON response")
 	}
 }
-
