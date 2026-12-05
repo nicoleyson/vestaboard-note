@@ -66,7 +66,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
-		logInvocation(stderr, name, cfg)
+		logInvocation(stderr, name, cfg, now.In(cfg.location()))
 		if name == "status" {
 			runStatus(ctx, stdout, cfg, now.In(cfg.location()))
 		} else {
@@ -91,7 +91,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	logInvocation(stderr, name, cfg)
+	logInvocation(stderr, name, cfg, now.In(cfg.location()))
 	if cfg.Token == "" {
 		return errors.New("token is required in config.yaml")
 	}
@@ -126,11 +126,11 @@ func loadConfigReporting(w io.Writer) (config, error) {
 	return cfg, err
 }
 
-func logInvocation(w io.Writer, cmd string, cfg config) {
+func logInvocation(w io.Writer, cmd string, cfg config, now time.Time) {
 	source := "manual"
 	if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice == 0 {
 		source = "cron"
 	}
 	host, _ := os.Hostname()
-	fmt.Fprintf(w, "note %s %s %s@%s lat=%.2f lon=%.2f\n", version, cmd, source, host, cfg.Lat, cfg.Lon)
+	fmt.Fprintf(w, "%s note %s %s %s@%s lat=%.2f lon=%.2f\n", now.Format("2006-01-02 15:04 MST"), version, cmd, source, host, cfg.Lat, cfg.Lon)
 }

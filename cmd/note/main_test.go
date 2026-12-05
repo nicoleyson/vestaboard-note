@@ -375,21 +375,23 @@ func TestConfigLocation(t *testing.T) {
 }
 
 func TestExampleConfigIsClean(t *testing.T) {
-	_, warnings, err := loadConfig("../../config.yaml.example")
+	// Load a private copy: git checks the example out world-readable.
+	data, err := os.ReadFile("../../config.yaml.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, warnings, err := loadConfig(path)
 	if err != nil || len(warnings) != 0 {
 		t.Errorf("err=%v warnings=%v", err, warnings)
 	}
-	valid, err := validEntries(must(loadConfig("../../config.yaml.example")).Schedule)
+	valid, err := validEntries(cfg.Schedule)
 	if err != nil || len(valid) == 0 {
 		t.Errorf("example schedule: %d valid, err=%v", len(valid), err)
 	}
-}
-
-func must(cfg config, _ []string, err error) config {
-	if err != nil {
-		panic(err)
-	}
-	return cfg
 }
 
 func TestRunUsageErrors(t *testing.T) {
@@ -488,5 +490,37 @@ func TestSleepCancelled(t *testing.T) {
 	}
 	if err := sleep(t.Context(), time.Millisecond); err != nil {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestLoadConfigSecurityWarnings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := "token: abc\nical_urls:\n  - https://example.com/a.ics\n  - http://example.com/private-SECRET/b.ics\n"
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil { // umask may have narrowed it
+		t.Fatal(err)
+	}
+	_, warnings, err := loadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(warnings, "\n")
+	for _, want := range []string{"readable by other users", "chmod 600", "ical_urls[1] is not https"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("warnings missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "ical_urls[0]") || strings.Contains(got, "SECRET") {
+		t.Errorf("warnings flag the https feed or leak the URL:\n%s", got)
+	}
+
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, warnings, _ = loadConfig(path)
+	if got := strings.Join(warnings, "\n"); strings.Contains(got, "readable by other users") {
+		t.Errorf("0600 config still warned:\n%s", got)
 	}
 }

@@ -15,9 +15,9 @@ Open the Vestaboard mobile app → Settings → Developer → create a token.
 ```sh
 git clone https://github.com/nicoleyson/vestaboard-note.git
 cd vestaboard-note
-make config-init     # creates config.yaml from the example
+make config-init     # creates config.yaml from the example, readable only by you
 ```
-Fill in `token`, `lat`, and `lon`. Everything else is optional.
+Fill in `token`, `lat`, and `lon`. Everything else is optional. The file holds your API tokens and private calendar URLs, so `note` warns if other users can read it.
 
 **3. Build and try it**
 ```sh
@@ -25,6 +25,7 @@ make build
 ./note weather
 ./note status        # preview all subcommands without sending
 ```
+Run `make check` before committing: it runs the same formatting, vet, staticcheck, vulnerability and race-detector checks as CI.
 
 **4. Run the daemon**
 ```sh
@@ -140,8 +141,8 @@ holiday_exclude:
 The repo includes `crontab.template` with a recommended schedule as an alternative to the daemon. Install it with:
 
 ```sh
-make cron            # smart: adds on first run, updates on subsequent runs
-make cron-update     # always replace with current template
+make cron            # install the schedule, replacing any earlier copy
+make cron-init       # install only if no schedule is installed yet
 make cron-uninstall  # remove the vestaboard block from your crontab
 ```
 

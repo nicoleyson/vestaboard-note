@@ -44,7 +44,7 @@ func fetchFeed(ctx context.Context, feedURL string) ([]event, error) {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
-	cal, err := ics.ParseCalendar(resp.Body)
+	cal, err := ics.ParseCalendar(httpjson.LimitBody(resp.Body))
 	if err != nil {
 		return nil, err
 	}

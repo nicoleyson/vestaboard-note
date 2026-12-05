@@ -19,6 +19,37 @@ const UserAgent = "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard
 // that need longer set their own deadline on ctx.
 const DefaultTimeout = 10 * time.Second
 
+// MaxBody bounds how much of a response is read, so a misbehaving server
+// cannot exhaust memory. The largest real responses are a few hundred KB.
+const MaxBody = 10 << 20
+
+// ErrTooLarge reports a response body longer than MaxBody.
+var ErrTooLarge = fmt.Errorf("response body exceeds %d bytes", MaxBody)
+
+// LimitBody reads at most MaxBody bytes of r, then fails with ErrTooLarge.
+func LimitBody(r io.Reader) io.Reader {
+	return &limitedReader{r: r, n: MaxBody}
+}
+
+type limitedReader struct {
+	r io.Reader
+	n int64
+}
+
+func (l *limitedReader) Read(p []byte) (int, error) {
+	if l.n <= 0 {
+		// Probe one byte to tell a body of exactly MaxBody from a longer one.
+		if n, _ := l.r.Read(make([]byte, 1)); n > 0 {
+			return 0, ErrTooLarge
+		}
+		return 0, io.EOF
+	}
+	p = p[:min(int64(len(p)), l.n)]
+	n, err := l.r.Read(p)
+	l.n -= int64(n)
+	return n, err
+}
+
 // StatusError reports a non-200 response.
 type StatusError struct {
 	Code int
@@ -62,7 +93,7 @@ func GetWithHeader(ctx context.Context, url string, header http.Header, target a
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 80))
 		return &StatusError{Code: resp.StatusCode, Body: string(bytes.TrimSpace(body))}
 	}
-	if err := json.NewDecoder(resp.Body).Decode(target); err != nil {
+	if err := json.NewDecoder(LimitBody(resp.Body)).Decode(target); err != nil {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil

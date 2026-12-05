@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -86,6 +88,9 @@ func loadConfig(path string) (cfg config, warnings []string, err error) {
 		return config{}, nil, fmt.Errorf("open config: %w", err)
 	}
 	defer f.Close()
+	if fi, err := f.Stat(); err == nil && runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
+		warnings = append(warnings, fmt.Sprintf("%s is readable by other users (mode %#o) and holds your tokens; run: chmod 600 %s", path, fi.Mode().Perm(), path))
+	}
 
 	dec := yaml.NewDecoder(f)
 	dec.KnownFields(true)
@@ -114,6 +119,13 @@ func (c config) validate() []string {
 	for i, o := range c.HolidayObservances {
 		if !validObservanceDate(o.Date) {
 			warnings = append(warnings, fmt.Sprintf("holiday_observances[%d] %q: date %q is not MM-DD or YYYY-MM-DD", i, o.Name, o.Date))
+		}
+	}
+	for i, u := range c.ICalURLs {
+		if !strings.HasPrefix(u, "https://") {
+			// Calendar URLs carry a secret token, so the warning names the
+			// entry by index rather than quoting it.
+			warnings = append(warnings, fmt.Sprintf("ical_urls[%d] is not https, so its secret token is sent unencrypted", i))
 		}
 	}
 	for i, e := range c.Countdowns {

@@ -1,35 +1,34 @@
-VESTABOARD_DIR={{VESTABOARD_DIR}}
-VESTABOARD_LOG={{VESTABOARD_DIR}}/vestaboard.log
+VESTABOARD_CONFIG={{VESTABOARD_DIR}}/config.yaml
 PATH=/usr/local/bin:/usr/bin:/bin
 
 # All times use the server's local timezone. Set the server timezone to your local timezone
 # before installing: sudo timedatectl set-timezone Your/Timezone (e.g. America/Los_Angeles)
 # DST is then handled automatically by the OS — no need to update this file for daylight saving.
-# Rain, pollen, air skip posting when trivial with --skip-trivial.
-# All output logged to $VESTABOARD_LOG — tail -f to watch live.
+# Rain, pollen, air skip posting when trivial with -skip-trivial.
+# Each run logs a timestamped line to {{VESTABOARD_LOG}}; tail -f it to watch live.
 
 # ── Weather: every 30min, 8am–7:30pm ─────────────────────────────
-*/30 8-19 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') weather" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} weather >> {{VESTABOARD_LOG}} 2>&1
+*/30 8-19 * * * {{NOTE_BIN}} weather >> {{VESTABOARD_LOG}} 2>&1
 
 # ── Morning ───────────────────────────────────────────────────────
-0  9 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') uv" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} uv --skip-trivial >> {{VESTABOARD_LOG}} 2>&1
-0 10 * * 1 cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') weekprogress" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} weekprogress >> {{VESTABOARD_LOG}} 2>&1
-0 11 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') pollen" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} pollen --skip-trivial >> {{VESTABOARD_LOG}} 2>&1
-0 12 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') rain" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} rain --skip-trivial >> {{VESTABOARD_LOG}} 2>&1
+0  9 * * * {{NOTE_BIN}} uv -skip-trivial >> {{VESTABOARD_LOG}} 2>&1
+0 10 * * 1 {{NOTE_BIN}} weekprogress >> {{VESTABOARD_LOG}} 2>&1
+0 11 * * * {{NOTE_BIN}} pollen -skip-trivial >> {{VESTABOARD_LOG}} 2>&1
+0 12 * * * {{NOTE_BIN}} rain -skip-trivial >> {{VESTABOARD_LOG}} 2>&1
 
 # ── Afternoon ─────────────────────────────────────────────────────
-0 13 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') calendar" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} calendar >> {{VESTABOARD_LOG}} 2>&1
-0 15 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') season" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} season >> {{VESTABOARD_LOG}} 2>&1
-0 16 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') holiday" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} holiday >> {{VESTABOARD_LOG}} 2>&1
-0 17 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') air" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} air --skip-trivial >> {{VESTABOARD_LOG}} 2>&1
-0 18 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') suntime" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} suntime >> {{VESTABOARD_LOG}} 2>&1
-0 19 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') satellites" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} satellites --skip-trivial >> {{VESTABOARD_LOG}} 2>&1
+0 13 * * * {{NOTE_BIN}} calendar >> {{VESTABOARD_LOG}} 2>&1
+0 15 * * * {{NOTE_BIN}} season >> {{VESTABOARD_LOG}} 2>&1
+0 16 * * * {{NOTE_BIN}} holiday >> {{VESTABOARD_LOG}} 2>&1
+0 17 * * * {{NOTE_BIN}} air -skip-trivial >> {{VESTABOARD_LOG}} 2>&1
+0 18 * * * {{NOTE_BIN}} suntime >> {{VESTABOARD_LOG}} 2>&1
+0 19 * * * {{NOTE_BIN}} satellites -skip-trivial >> {{VESTABOARD_LOG}} 2>&1
 
 # ── Evening ───────────────────────────────────────────────────────
-0 20 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') holiday" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} holiday >> {{VESTABOARD_LOG}} 2>&1
-0 21 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') moonphase" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} moonphase >> {{VESTABOARD_LOG}} 2>&1
-0 22 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') season" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} season >> {{VESTABOARD_LOG}} 2>&1
+0 20 * * * {{NOTE_BIN}} holiday >> {{VESTABOARD_LOG}} 2>&1
+0 21 * * * {{NOTE_BIN}} moonphase >> {{VESTABOARD_LOG}} 2>&1
+0 22 * * * {{NOTE_BIN}} season >> {{VESTABOARD_LOG}} 2>&1
 
 # ── Overnight ─────────────────────────────────────────────────────
-0 23 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') tearoff" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} tearoff >> {{VESTABOARD_LOG}} 2>&1
-0  0 * * * cd {{VESTABOARD_DIR}} && echo "$(date '+%Y-%m-%d %H:%M %Z') tearoff" >> {{VESTABOARD_LOG}} && {{NOTE_BIN}} tearoff >> {{VESTABOARD_LOG}} 2>&1
+0 23 * * * {{NOTE_BIN}} tearoff >> {{VESTABOARD_LOG}} 2>&1
+0  0 * * * {{NOTE_BIN}} tearoff >> {{VESTABOARD_LOG}} 2>&1
