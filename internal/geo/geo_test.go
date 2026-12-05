@@ -1,6 +1,9 @@
 package geo
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestIsFahrenheitCountry(t *testing.T) {
 	tests := []struct {
@@ -31,6 +34,14 @@ func TestIsFahrenheitCountry(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("IsFahrenheitCountry(%s: %.1f, %.1f) = %v, want %v",
 				tt.name, tt.lat, tt.lon, got, tt.want)
+		}
+	}
+}
+
+func TestFahrenheit(t *testing.T) {
+	for c, want := range map[float64]float64{-40: -40, 0: 32, 100: 212, 37: 98.6} {
+		if got := Fahrenheit(c); math.Abs(got-want) > 1e-9 {
+			t.Errorf("Fahrenheit(%v) = %v, want %v", c, got, want)
 		}
 	}
 }

@@ -1,7 +1,6 @@
 package sunscene
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -120,36 +119,65 @@ func TestRenderNight_moonDiscPresent(t *testing.T) {
 	}
 }
 
-func makeSunServer(t *testing.T, rise, set string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"status": "OK",
-			"results": map[string]string{
-				"sunrise": rise,
-				"sunset":  set,
-			},
-		})
-	}
-}
-
-func TestFetch_duringDay_returnsDayScene(t *testing.T) {
-	rise := "2026-08-02T06:00:00+00:00"
-	set := "2026-08-02T22:00:00+00:00"
-	apitest.Serve(t, &sunapi.APIURL, makeSunServer(t, rise, set))
-
-	lines, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
-	if err != nil {
-		t.Fatalf("Fetch error: %v", err)
-	}
-	boardtest.Check(t, lines)
-}
-
 func TestFetch_apiError_returnsError(t *testing.T) {
 	apitest.Serve(t, &sunapi.APIURL, apitest.Status(http.StatusInternalServerError))
 
-	_, err := Fetch(t.Context(), time.Now(), 37.7, -122.4)
+	_, err := Fetch(t.Context(), time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC), 37.7, -122.4)
 	if err == nil {
 		t.Error("expected error when sunapi returns HTTP 500")
+	}
+}
+
+// serveDays answers each sun API request with the sunrise and sunset for the
+// requested date, or fails for dates it does not know.
+func serveDays(t *testing.T, days map[string][2]time.Time) {
+	apitest.Serve(t, &sunapi.APIURL, func(w http.ResponseWriter, r *http.Request) {
+		d, ok := days[r.URL.Query().Get("date")]
+		if !ok {
+			http.Error(w, "unknown date", http.StatusNotFound)
+			return
+		}
+		apitest.JSON(map[string]any{
+			"status":  "OK",
+			"results": map[string]string{"sunrise": d[0].Format(time.RFC3339), "sunset": d[1].Format(time.RFC3339)},
+		})(w, r)
+	})
+}
+
+func TestFetchScene(t *testing.T) {
+	at := func(day, hour int) time.Time { return time.Date(2026, 8, day, hour, 0, 0, 0, time.UTC) }
+	// Sunrise at 6 and sunset at 18 every day: 12-hour days and nights.
+	days := map[string][2]time.Time{
+		"2026-08-01": {at(1, 6), at(1, 18)},
+		"2026-08-02": {at(2, 6), at(2, 18)},
+		"2026-08-03": {at(3, 6), at(3, 18)},
+	}
+	tests := []struct {
+		name  string
+		now   time.Time
+		known []string // dates the fake API answers
+		want  [3]string
+	}{
+		{"midday", at(2, 12), []string{"2026-08-02"}, renderDay(0.5)},
+		{"before dawn", at(2, 3), []string{"2026-08-01", "2026-08-02"}, renderNight(0.75)},
+		{"evening", at(2, 21), []string{"2026-08-02", "2026-08-03"}, renderNight(0.25)},
+		{"evening, tomorrow unknown", at(2, 21), []string{"2026-08-02"}, renderNight(0.5)},
+		{"before dawn, yesterday unknown", at(2, 3), []string{"2026-08-02"}, renderNight(0.5)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			known := map[string][2]time.Time{}
+			for _, d := range tt.known {
+				known[d] = days[d]
+			}
+			serveDays(t, known)
+			got, err := Fetch(t.Context(), tt.now, 37.7, -122.4)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("Fetch = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

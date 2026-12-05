@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/nicoleyson/vestaboard-note/internal/boardtest"
+	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
 func TestFormat_tileCount(t *testing.T) {
@@ -77,5 +78,20 @@ func TestPhaseName(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("frac=%.3f: got %q, want %q", tc.frac, got, tc.want)
 		}
+	}
+}
+
+// A waxing moon is lit from the left, a waning one from the right.
+func TestTileColor(t *testing.T) {
+	var waxing, waning []int
+	for i := range 4 {
+		waxing = append(waxing, tileColor(i, 1, true))
+		waning = append(waning, tileColor(layout.Cols-4+i, 1, false))
+	}
+	if waxing[0] != colorLit || waxing[1] != colorDark {
+		t.Errorf("waxing tiles = %v, want lit then dark", waxing)
+	}
+	if waning[3] != colorLit || waning[2] != colorDark {
+		t.Errorf("waning tiles = %v, want dark then lit at the right edge", waning)
 	}
 }

@@ -134,9 +134,9 @@ func TestToday(t *testing.T) {
 		{"2026-07-04", Options{Exclude: []string{"independence"}}, ""},
 	}
 	for _, tt := range tests {
-		l, err := lookupAt(t.Context(), day(tt.now), 1, 1, tt.opts)
-		if err != nil || l.today != tt.want {
-			t.Errorf("%s: today = %q, %v; want %q", tt.now, l.today, err, tt.want)
+		got, err := Today(t.Context(), day(tt.now), 1, 1, tt.opts)
+		if err != nil || got != tt.want {
+			t.Errorf("%s: Today = %q, %v; want %q", tt.now, got, err, tt.want)
 		}
 	}
 }

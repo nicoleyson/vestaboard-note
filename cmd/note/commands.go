@@ -170,6 +170,9 @@ func runHoliday(ctx context.Context, r request) (display, error) {
 	return display{lines: lines, trivial: trivial}, err
 }
 
+// holidayToday looks up today's holiday name. It is a variable so tests can stub it.
+var holidayToday = holiday.Today
+
 // patternChoices lists the operands accepted by the pattern subcommand.
 var patternChoices = append([]string{"current", "random"}, pattern.Names...)
 
@@ -187,7 +190,7 @@ func runPattern(ctx context.Context, r request) (display, error) {
 			return display{}, fmt.Errorf("pattern current: %w", err)
 		}
 		// Without a holiday lookup the pattern falls back to the season.
-		name, _ := holiday.Today(ctx, r.now, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
+		name, _ := holidayToday(ctx, r.now, r.cfg.Lat, r.cfg.Lon, r.cfg.holidayOptions())
 		return display{lines: pattern.Current(r.now, r.cfg.Lat, name)}, nil
 	default:
 		lines, err := pattern.Generate(r.operand)

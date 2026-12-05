@@ -99,3 +99,12 @@ func TestProgressLabelFits(t *testing.T) {
 		t.Errorf("progressLabel(FALL, 0.44) = %q, want 44%% INTO FALL", got)
 	}
 }
+
+func TestString(t *testing.T) {
+	want := []string{"SPRING", "SUMMER", "FALL", "WINTER"}
+	for s := Spring; s <= Winter; s++ {
+		if s.String() != want[s] {
+			t.Errorf("Season(%d).String() = %q, want %q", s, s.String(), want[s])
+		}
+	}
+}
