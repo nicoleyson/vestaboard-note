@@ -145,6 +145,8 @@ func renderWithTheme(t theme) [3]string {
 	return g.toLines()
 }
 
+// Current renders a pattern themed for today's holiday at lat/lon, or for
+// the current season.
 func Current(lat, lon float64) ([3]string, error) {
 	name := holiday.TodaysName(lat, lon)
 	if name != "" {

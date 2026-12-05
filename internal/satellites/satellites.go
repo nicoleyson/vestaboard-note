@@ -1,3 +1,4 @@
+// Package satellites reports notable satellites currently overhead.
 package satellites
 
 import (

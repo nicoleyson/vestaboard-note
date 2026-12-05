@@ -1,3 +1,4 @@
+// Package rain renders current precipitation level and intensity.
 package rain
 
 import (
@@ -17,6 +18,8 @@ type apiResponse struct {
 	} `json:"current"`
 }
 
+// Fetch returns precipitation for lat/lon. The bool is true when it is
+// not raining.
 func Fetch(lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf(
 		"%s?latitude=%f&longitude=%f&current=precipitation",

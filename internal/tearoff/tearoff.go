@@ -1,3 +1,4 @@
+// Package tearoff renders a tear-off calendar page for today.
 package tearoff
 
 import (
@@ -19,6 +20,7 @@ var row1Tiles = [cols]int{
 	cYellow, cYellow, cRed, cRed, cRed,
 }
 
+// Format renders a tear-off calendar page for t.
 func Format(t time.Time) [3]string {
 	var r1 strings.Builder
 	for _, code := range row1Tiles {

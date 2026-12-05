@@ -1,3 +1,4 @@
+// Package countdown shows the days remaining until configured events.
 package countdown
 
 import (
@@ -8,11 +9,13 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
+// Event is a dated occasion to count down to.
 type Event struct {
 	Label string    `yaml:"label"`
 	Date  time.Time `yaml:"date"`
 }
 
+// Format renders the days until the nearest upcoming event.
 func Format(events []Event, now time.Time) [3]string {
 	if len(events) == 0 {
 		return [3]string{

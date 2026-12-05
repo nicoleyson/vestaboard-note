@@ -1,3 +1,4 @@
+// Package sunscene renders color art for the next sunrise or sunset.
 package sunscene
 
 import (
@@ -129,6 +130,7 @@ func toLines(g [rows][cols]int) [3]string {
 	return lines
 }
 
+// Fetch renders art for the next sunrise or sunset at lat/lon.
 func Fetch(lat, lon float64) ([3]string, error) {
 	now := time.Now()
 	rise, set, err := sunapi.FetchTimes(lat, lon, now)

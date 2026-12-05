@@ -1,3 +1,4 @@
+// Package weather renders current conditions from nearby METAR reports.
 package weather
 
 import (
@@ -126,6 +127,8 @@ func colorForDesc(desc string) int {
 	}
 }
 
+// Fetch returns current conditions at the weather station nearest
+// lat/lon.
 func Fetch(lat, lon float64) ([3]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

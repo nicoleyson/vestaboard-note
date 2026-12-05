@@ -1,3 +1,4 @@
+// Package onthisday renders a historical event for today from Wikipedia.
 package onthisday
 
 import (
@@ -24,6 +25,7 @@ type apiResponse struct {
 	Events []wikiEvent `json:"events"`
 }
 
+// Fetch returns a historical event that happened on the day of t.
 func Fetch(t time.Time) ([3]string, error) {
 	url := fmt.Sprintf(apiURL, t.Month(), t.Day())
 	client := &http.Client{Timeout: 10 * time.Second}

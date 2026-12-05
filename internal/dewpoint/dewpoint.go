@@ -1,3 +1,4 @@
+// Package dewpoint renders dew point and relative humidity with a comfort label.
 package dewpoint
 
 import (
@@ -18,6 +19,8 @@ type apiResponse struct {
 	} `json:"current"`
 }
 
+// Fetch returns dew point and humidity for lat/lon. The bool is true when
+// the air is dry.
 func Fetch(lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf(
 		"%s?latitude=%f&longitude=%f&current=dew_point_2m,relative_humidity_2m",

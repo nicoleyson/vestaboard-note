@@ -1,3 +1,4 @@
+// Package discogs picks a record from a Discogs collection to match the weather and time of day.
 package discogs
 
 import (
@@ -141,6 +142,8 @@ func weightedPick(records []record, scores []int) record {
 	return records[len(records)-1]
 }
 
+// Fetch picks a record from username's collection that suits the current
+// weather at lat/lon and the time of day.
 func Fetch(username, token string, lat, lon float64) ([3]string, error) {
 	wmoCode, err := fetchWMO(lat, lon)
 	if err != nil {

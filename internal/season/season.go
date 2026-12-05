@@ -1,3 +1,4 @@
+// Package season computes the astronomical season and renders it with color.
 package season
 
 import (
@@ -8,6 +9,7 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
+// Season is an astronomical season.
 type Season int
 
 const (
@@ -64,6 +66,8 @@ func jdeToTime(jde float64) time.Time {
 	return time.Unix(int64(unixSec), 0).UTC()
 }
 
+// Current returns the season at t and how far through it t is, from 0
+// to 1.
 func Current(t time.Time) (Season, float64) {
 	year := t.Year()
 
@@ -108,6 +112,7 @@ func Current(t time.Time) (Season, float64) {
 	return s, progress
 }
 
+// Format renders the season at t.
 func Format(t time.Time) [3]string {
 	s, progress := Current(t)
 	info := seasonData[s]

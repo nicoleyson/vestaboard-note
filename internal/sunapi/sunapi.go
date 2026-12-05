@@ -1,3 +1,4 @@
+// Package sunapi fetches sunrise and sunset times from sunrise-sunset.org.
 package sunapi
 
 import (
@@ -8,6 +9,7 @@ import (
 	"time"
 )
 
+// APIURL is the sunrise-sunset.org endpoint; tests may override it.
 var APIURL = "https://api.sunrise-sunset.org/json"
 
 type apiResponse struct {
@@ -18,6 +20,8 @@ type apiResponse struct {
 	Status string `json:"status"`
 }
 
+// FetchTimes returns sunrise and sunset at lat/lon on the local date of
+// date.
 func FetchTimes(lat, lon float64, date time.Time) (rise, set time.Time, err error) {
 	dateStr := date.Local().Format("2006-01-02")
 	url := fmt.Sprintf("%s?lat=%f&lng=%f&date=%s&formatted=0", APIURL, lat, lon, dateStr)

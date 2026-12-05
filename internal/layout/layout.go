@@ -1,3 +1,4 @@
+// Package layout provides text and tile helpers for the 3x15 Vestaboard Note grid.
 package layout
 
 import (
@@ -8,13 +9,17 @@ import (
 	"unicode/utf8"
 )
 
+// Board dimensions in tiles.
 const (
 	Rows = 3
 	Cols = 15
 )
 
+// Grid is the board as individual tiles; each cell is one character or a
+// "{N}" color code.
 type Grid [Rows][Cols]string
 
+// Lines joins each grid row into a string.
 func (g Grid) Lines() [Rows]string {
 	var lines [Rows]string
 	for r := 0; r < Rows; r++ {
@@ -27,6 +32,8 @@ func (g Grid) Lines() [Rows]string {
 	return lines
 }
 
+// FromLines builds an upper-cased Grid from up to Rows lines, padding with
+// spaces.
 func FromLines(lines ...string) Grid {
 	var g Grid
 	for r := 0; r < Rows && r < len(lines); r++ {
@@ -47,6 +54,8 @@ func FromLines(lines ...string) Grid {
 	return g
 }
 
+// Center upper-cases s and centers it in width columns, truncating if it
+// does not fit.
 func Center(s string, width int) string {
 	runes := []rune(strings.ToUpper(s))
 	if len(runes) >= width {
@@ -58,6 +67,7 @@ func Center(s string, width int) string {
 	return strings.Repeat(" ", left) + string(runes) + strings.Repeat(" ", right)
 }
 
+// PadRight pads s with spaces to width columns.
 func PadRight(s string, width int) string {
 	runes := []rune(strings.ToUpper(s))
 	if len(runes) >= width {
@@ -66,6 +76,7 @@ func PadRight(s string, width int) string {
 	return string(runes) + strings.Repeat(" ", width-len(runes))
 }
 
+// Wrap splits text into lines of at most width columns on word boundaries.
 func Wrap(text string, width int) []string {
 	words := strings.Fields(strings.ToUpper(text))
 	if len(words) == 0 {
@@ -107,6 +118,8 @@ func Wrap(text string, width int) []string {
 	return lines
 }
 
+// Truncate upper-cases s and shortens it to n columns, marking a cut with
+// "~".
 func Truncate(s string, n int) string {
 	runes := []rune(strings.ToUpper(s))
 	if len(runes) <= n {
@@ -120,6 +133,8 @@ func Truncate(s string, n int) string {
 
 var shortcodeRe = regexp.MustCompile(`:[a-zA-Z0-9_+-]+:`)
 
+// StripEmoji removes emoji and :shortcodes: from s, mapping hearts to the
+// board's heart tile.
 func StripEmoji(s string) string {
 	s = strings.ReplaceAll(s, "❤️", "{62}")
 	s = strings.ReplaceAll(s, "❤", "{62}")
@@ -139,6 +154,7 @@ func StripEmoji(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
+// ColorRow returns a full row of the color tile code.
 func ColorRow(code int) string {
 	tile := fmt.Sprintf("{%d}", code)
 	return strings.Repeat(tile, Cols)

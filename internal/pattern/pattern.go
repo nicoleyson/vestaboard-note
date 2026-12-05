@@ -1,3 +1,4 @@
+// Package pattern generates decorative color-tile art.
 package pattern
 
 import (
@@ -32,6 +33,7 @@ var gradientPalettes = [][]int{
 	{cOrange, cYellow, cGreen},
 }
 
+// Names lists the patterns Generate accepts.
 var Names = []string{
 	"stripes", "checker", "bars", "fade", "diagonal",
 	"hearts", "confetti", "sparkle", "pulse", "rainbow",
@@ -269,6 +271,7 @@ func abs(x int) int {
 	return x
 }
 
+// Generate renders the named pattern with a random palette.
 func Generate(name string) ([3]string, error) {
 	var g grid
 	switch name {
@@ -298,6 +301,7 @@ func Generate(name string) ([3]string, error) {
 	return g.toLines(), nil
 }
 
+// Random renders a randomly chosen pattern.
 func Random() [3]string {
 	lines, _ := Generate(Names[rand.Intn(len(Names))])
 	return lines

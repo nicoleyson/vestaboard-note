@@ -1,3 +1,4 @@
+// Package air renders the current air quality index from Open-Meteo.
 package air
 
 import (
@@ -17,6 +18,8 @@ type apiResponse struct {
 	} `json:"current"`
 }
 
+// Fetch returns the air quality for lat/lon. The bool is true when air
+// quality is good enough to be unremarkable.
 func Fetch(lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=us_aqi", apiURL, lat, lon)
 	client := &http.Client{Timeout: 10 * time.Second}

@@ -1,3 +1,4 @@
+// Package uv renders the UV index with a color scale.
 package uv
 
 import (
@@ -17,6 +18,7 @@ type apiResponse struct {
 	} `json:"current"`
 }
 
+// Fetch returns the current UV index for lat/lon.
 func Fetch(lat, lon float64) ([3]string, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=uv_index", apiURL, lat, lon)
 	client := &http.Client{Timeout: 10 * time.Second}

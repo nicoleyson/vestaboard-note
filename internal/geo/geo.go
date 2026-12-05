@@ -1,3 +1,4 @@
+// Package geo holds location helpers shared by other packages.
 package geo
 
 // IsFahrenheitCountry returns true for countries that use Fahrenheit:

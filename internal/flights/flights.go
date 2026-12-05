@@ -1,3 +1,4 @@
+// Package flights reports aircraft currently overhead using OpenSky.
 package flights
 
 import (
@@ -24,6 +25,8 @@ type aircraft struct {
 	origin   string
 }
 
+// Fetch returns the nearest aircraft overhead lat/lon. The bool is true
+// when nothing is overhead or OpenSky is rate limiting.
 func Fetch(lat, lon float64) ([3]string, bool, error) {
 	delta := 0.4
 	url := fmt.Sprintf("%s?lamin=%f&lomin=%f&lamax=%f&lomax=%f",

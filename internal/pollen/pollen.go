@@ -1,3 +1,4 @@
+// Package pollen renders pollen levels by type from Open-Meteo.
 package pollen
 
 import (
@@ -19,6 +20,8 @@ type apiResponse struct {
 	} `json:"current"`
 }
 
+// Fetch returns pollen levels for lat/lon. The bool is true when all
+// levels are low.
 func Fetch(lat, lon float64) ([3]string, bool, error) {
 	url := fmt.Sprintf("%s?latitude=%f&longitude=%f&current=grass_pollen,tree_pollen,weed_pollen", apiURL, lat, lon)
 	client := &http.Client{Timeout: 10 * time.Second}

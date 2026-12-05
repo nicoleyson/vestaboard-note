@@ -1,3 +1,4 @@
+// Package moonphase computes and renders the lunar phase.
 package moonphase
 
 import (
@@ -14,6 +15,7 @@ const (
 	colorDark = 70
 )
 
+// Phase describes the moon at a point in time.
 type Phase struct {
 	Name         string
 	Illumination float64
@@ -65,6 +67,7 @@ func phaseName(cycle, period float64) string {
 	}
 }
 
+// Format renders the lunar phase at t.
 func Format(t time.Time) [3]string {
 	return render(Calculate(t))
 }

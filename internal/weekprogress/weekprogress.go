@@ -1,3 +1,4 @@
+// Package weekprogress renders a progress bar for the current week.
 package weekprogress
 
 import (
@@ -42,6 +43,7 @@ func progressBar(elapsedTiles int) string {
 	return b.String()
 }
 
+// Format renders how far t is through its week.
 func Format(t time.Time) [3]string {
 	p := progress(t)
 	elapsedTiles := int(p*float64(cols) + 0.5)

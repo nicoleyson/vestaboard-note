@@ -1,3 +1,4 @@
+// Package vestaboard is a client for the Vestaboard Cloud API.
 package vestaboard
 
 import (
@@ -19,12 +20,14 @@ const (
 	cols        = 15
 )
 
+// Client sends messages to a Vestaboard through the Cloud API.
 type Client struct {
 	token    string
 	http     *http.Client
 	lastSent time.Time
 }
 
+// New returns a Client authenticated with the Cloud API token.
 func New(token string) *Client {
 	return &Client{token: token, http: &http.Client{Timeout: 10 * time.Second}}
 }
@@ -113,6 +116,8 @@ func encodeLines(lines [rows]string) [rows][cols]int {
 	return grid
 }
 
+// SendLines encodes three rows of text and "{N}" color codes and sends
+// them to the board.
 func (c *Client) SendLines(lines [rows]string) error {
 	if wait := minInterval - time.Since(c.lastSent); wait > 0 {
 		return fmt.Errorf("rate limit: wait %v", wait.Round(time.Second))

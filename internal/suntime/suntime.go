@@ -1,3 +1,4 @@
+// Package suntime renders the time of the next sunrise or sunset.
 package suntime
 
 import (
@@ -8,6 +9,7 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/sunapi"
 )
 
+// Fetch renders the time of the next sunrise or sunset at lat/lon.
 func Fetch(lat, lon float64) ([3]string, error) {
 	now := time.Now()
 

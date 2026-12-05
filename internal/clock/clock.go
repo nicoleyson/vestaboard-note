@@ -1,3 +1,4 @@
+// Package clock renders the current date and time.
 package clock
 
 import (
@@ -6,6 +7,7 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
+// Format renders the date and time of t.
 func Format(t time.Time) [3]string {
 	return [3]string{
 		layout.Center(t.Format("Mon Jan 2"), layout.Cols),

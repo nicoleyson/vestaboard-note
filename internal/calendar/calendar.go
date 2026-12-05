@@ -1,3 +1,4 @@
+// Package calendar shows the next upcoming event from iCal feeds.
 package calendar
 
 import (
@@ -53,6 +54,7 @@ func fetchURL(url string, client *http.Client) ([]event, error) {
 	return events, nil
 }
 
+// Fetch returns the next upcoming event across all iCal feeds in urls.
 func Fetch(urls []string) ([3]string, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	seen := map[string]bool{}
