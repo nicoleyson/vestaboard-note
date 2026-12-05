@@ -1,0 +1,159 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+)
+
+var defaultSchedule = []scheduleEntry{
+	{Command: "weather", Hour: 8, Minute: 0, RepeatMinutes: 30, UntilHour: 19},
+	{Command: "uv", Hour: 9, Minute: 0, Args: []string{"--skip-trivial"}},
+	{Command: "weekprogress", Hour: 10, Minute: 0},
+	{Command: "pollen", Hour: 11, Minute: 0, Args: []string{"--skip-trivial"}},
+	{Command: "rain", Hour: 12, Minute: 0, Args: []string{"--skip-trivial"}},
+	{Command: "calendar", Hour: 13, Minute: 0},
+	{Command: "dewpoint", Hour: 14, Minute: 0, Args: []string{"--skip-trivial"}},
+	{Command: "season", Hour: 15, Minute: 0},
+	{Command: "holiday", Hour: 16, Minute: 0},
+	{Command: "air", Hour: 17, Minute: 0, Args: []string{"--skip-trivial"}},
+	{Command: "suntime", Hour: 18, Minute: 0},
+	{Command: "satellites", Hour: 19, Minute: 0, Args: []string{"--skip-trivial"}},
+	{Command: "holiday", Hour: 20, Minute: 0},
+	{Command: "moonphase", Hour: 21, Minute: 0},
+	{Command: "season", Hour: 22, Minute: 0},
+	{Command: "tearoff", Hour: 23, Minute: 0},
+	{Command: "tearoff", Hour: 0, Minute: 0},
+}
+
+// validEntries returns the schedule entries the daemon can run and an error
+// describing each one it dropped, so a typo in config.yaml is reported at
+// startup rather than silently failing every day.
+func validEntries(schedule []scheduleEntry) ([]scheduleEntry, error) {
+	var (
+		valid []scheduleEntry
+		errs  []error
+	)
+	for i, e := range schedule {
+		var err error
+		switch _, known := lookupCommand(e.Command); {
+		case !known:
+			err = fmt.Errorf("schedule[%d]: unknown command %q", i, e.Command)
+		case e.Hour < 0 || e.Hour > 23 || e.Minute < 0 || e.Minute > 59:
+			err = fmt.Errorf("schedule[%d] %s: invalid time %02d:%02d", i, e.Command, e.Hour, e.Minute)
+		case e.RepeatMinutes > 0 && e.UntilHour < e.Hour:
+			err = fmt.Errorf("schedule[%d] %s: until_hour %d before hour %d", i, e.Command, e.UntilHour, e.Hour)
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		valid = append(valid, e)
+	}
+	return valid, errors.Join(errs...)
+}
+
+func isDue(entry scheduleEntry, now time.Time) bool {
+	h, m := now.Hour(), now.Minute()
+	if entry.RepeatMinutes > 0 {
+		if h < entry.Hour || h > entry.UntilHour {
+			return false
+		}
+		return m%entry.RepeatMinutes == 0
+	}
+	return h == entry.Hour && m == entry.Minute
+}
+
+// jobScheduler tracks which jobs already fired so a job runs at most once
+// per minute even if the loop wakes more than once.
+type jobScheduler struct {
+	schedule []scheduleEntry
+	fired    map[string]time.Time
+}
+
+func newJobScheduler(schedule []scheduleEntry) *jobScheduler {
+	return &jobScheduler{schedule: schedule, fired: make(map[string]time.Time)}
+}
+
+// due returns the jobs to start at now and records them as fired.
+func (s *jobScheduler) due(now time.Time) []scheduleEntry {
+	minute := now.Format("2006-01-02 15:04")
+	var jobs []scheduleEntry
+	for _, entry := range s.schedule {
+		if !isDue(entry, now) {
+			continue
+		}
+		key := minute + " " + entry.Command + " " + strings.Join(entry.Args, " ")
+		if _, done := s.fired[key]; done {
+			continue
+		}
+		s.fired[key] = now
+		jobs = append(jobs, entry)
+	}
+	cutoff := now.Add(-2 * time.Minute)
+	for k, t := range s.fired {
+		if t.Before(cutoff) {
+			delete(s.fired, k)
+		}
+	}
+	return jobs
+}
+
+func runDaemon(cfg config) {
+	loc := time.Local
+	if cfg.Timezone != "" {
+		if l, err := time.LoadLocation(cfg.Timezone); err == nil {
+			loc = l
+		} else {
+			log.Printf("daemon: unknown timezone %q, falling back to local: %v", cfg.Timezone, err)
+		}
+	}
+
+	schedule := cfg.Schedule
+	if len(schedule) == 0 {
+		schedule = defaultSchedule
+	}
+	schedule, err := validEntries(schedule)
+	if err != nil {
+		log.Printf("daemon: ignoring invalid jobs:\n%v", err)
+	}
+
+	log.Printf("daemon: starting (timezone=%s, jobs=%d)", loc, len(schedule))
+	sched := newJobScheduler(schedule)
+	for {
+		now := time.Now().In(loc)
+		for _, job := range sched.due(now) {
+			go runJob(job, cfg, now)
+		}
+		time.Sleep(time.Until(now.Truncate(time.Minute).Add(time.Minute)))
+	}
+}
+
+func runJob(job scheduleEntry, cfg config, now time.Time) {
+	name := strings.TrimSpace(job.Command + " " + strings.Join(job.Args, " "))
+	if until, active := movieModeUntil(now); active {
+		log.Printf("daemon: %s skipped (movie mode until %s)", name, until.Format(time.RFC3339))
+		return
+	}
+	cmd, ok := lookupCommand(job.Command)
+	if !ok {
+		log.Printf("daemon: unknown command %q", job.Command)
+		return
+	}
+	log.Printf("daemon: running %s", name)
+	lines, overridden, err := produce(cmd, cfg, job.Args, now)
+	if err != nil {
+		log.Printf("daemon: %v", err)
+		return
+	}
+	if overridden {
+		log.Printf("daemon: holiday today; showing holiday sign instead of %s", job.Command)
+	}
+	if err := send(cfg, lines); err != nil {
+		log.Printf("daemon: %s send: %v", job.Command, err)
+		return
+	}
+	log.Printf("daemon: %s sent", job.Command)
+}

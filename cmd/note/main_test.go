@@ -1,0 +1,299 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nicoleyson/vestaboard-note/internal/holiday"
+)
+
+func at(h, m int) time.Time { return time.Date(2026, 3, 10, h, m, 0, 0, time.UTC) }
+
+func TestDefaultScheduleCommandsExist(t *testing.T) {
+	valid, err := validEntries(defaultSchedule)
+	if err != nil {
+		t.Fatalf("default schedule has invalid jobs: %v", err)
+	}
+	if len(valid) != len(defaultSchedule) {
+		t.Fatalf("got %d valid jobs, want %d", len(valid), len(defaultSchedule))
+	}
+}
+
+func TestValidEntriesDropsBadJobs(t *testing.T) {
+	in := []scheduleEntry{
+		{Command: "clock", Hour: 9},
+		{Command: "nope", Hour: 9},
+		{Command: "clock", Hour: 24},
+		{Command: "clock", Hour: 10, RepeatMinutes: 5, UntilHour: 9},
+	}
+	valid, err := validEntries(in)
+	if len(valid) != 1 || valid[0].Command != "clock" {
+		t.Errorf("valid = %+v, want only the first clock job", valid)
+	}
+	for _, want := range []string{`unknown command "nope"`, "invalid time 24:00", "until_hour 9 before hour 10"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error %v missing %q", err, want)
+		}
+	}
+}
+
+func TestIsDue(t *testing.T) {
+	once := scheduleEntry{Command: "clock", Hour: 9, Minute: 15}
+	repeat := scheduleEntry{Command: "clock", Hour: 8, RepeatMinutes: 30, UntilHour: 10}
+	tests := []struct {
+		name  string
+		entry scheduleEntry
+		now   time.Time
+		want  bool
+	}{
+		{"exact match", once, at(9, 15), true},
+		{"wrong minute", once, at(9, 16), false},
+		{"wrong hour", once, at(10, 15), false},
+		{"repeat start", repeat, at(8, 0), true},
+		{"repeat mid", repeat, at(9, 30), true},
+		{"repeat off-interval", repeat, at(9, 10), false},
+		{"repeat last hour", repeat, at(10, 30), true},
+		{"repeat before window", repeat, at(7, 30), false},
+		{"repeat after window", repeat, at(11, 0), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isDue(tt.entry, tt.now); got != tt.want {
+				t.Errorf("isDue = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestJobSchedulerFiresOncePerMinute(t *testing.T) {
+	s := newJobScheduler([]scheduleEntry{
+		{Command: "clock", Hour: 9, Minute: 0},
+		{Command: "season", Hour: 9, Minute: 0},
+		{Command: "tearoff", Hour: 10, Minute: 0},
+	})
+	if got := s.due(at(9, 0)); len(got) != 2 {
+		t.Fatalf("first tick: got %d jobs, want 2", len(got))
+	}
+	if got := s.due(at(9, 0).Add(30 * time.Second)); len(got) != 0 {
+		t.Fatalf("same minute: got %d jobs, want 0", len(got))
+	}
+	s.due(at(9, 5))
+	if len(s.fired) != 0 {
+		t.Errorf("fired entries not pruned: %v", s.fired)
+	}
+}
+
+func TestEveryCommandHasCompletion(t *testing.T) {
+	for _, shell := range shells {
+		var buf bytes.Buffer
+		if err := writeCompletion(&buf, shell); err != nil {
+			t.Fatalf("%s: %v", shell, err)
+		}
+		for _, name := range append(commandNames(), patternChoices...) {
+			if !strings.Contains(buf.String(), name) {
+				t.Errorf("%s completion missing %q", shell, name)
+			}
+		}
+	}
+	if err := writeCompletion(&bytes.Buffer{}, "tcsh"); err == nil {
+		t.Error("expected error for unknown shell")
+	}
+}
+
+func TestCommandNamesUnique(t *testing.T) {
+	names := commandNames()
+	sorted := slices.Clone(names)
+	slices.Sort(sorted)
+	if len(slices.Compact(sorted)) != len(names) {
+		t.Errorf("duplicate command names: %v", names)
+	}
+}
+
+func TestRequirements(t *testing.T) {
+	located := config{Lat: 51.5, Lon: 0}
+	tests := []struct {
+		cmd  string
+		cfg  config
+		want bool // true if requirements are met
+	}{
+		{"clock", config{}, true},
+		{"weather", config{}, false},
+		{"weather", located, true}, // prime meridian is a real location
+		{"calendar", located, false},
+		{"calendar", config{ICalURLs: []string{"x"}}, true},
+		{"discogs", located, false},
+		{"discogs", config{DiscogsToken: "t", DiscogsUsername: "u"}, false},
+		{"discogs", config{DiscogsToken: "t", DiscogsUsername: "u", Lat: 1}, true},
+	}
+	for _, tt := range tests {
+		cmd, ok := lookupCommand(tt.cmd)
+		if !ok {
+			t.Fatalf("unknown command %q", tt.cmd)
+		}
+		if got := cmd.requires(tt.cfg) == nil; got != tt.want {
+			t.Errorf("%s requires(%+v) ok=%v, want %v", tt.cmd, tt.cfg, got, tt.want)
+		}
+	}
+}
+
+func fakeCommand(out display, err error) boardCommand {
+	return boardCommand{
+		name:     "fake",
+		requires: noRequirements,
+		run:      func(config, []string, time.Time) (display, error) { return out, err },
+	}
+}
+
+func withHolidays(t *testing.T, lines [3]string, trivial bool, err error) *int {
+	t.Helper()
+	calls := new(int)
+	orig := holidays
+	holidays = &holidayCache{fetch: func(float64, float64, holiday.Options) ([3]string, bool, error) {
+		*calls++
+		return lines, trivial, err
+	}}
+	t.Cleanup(func() { holidays = orig })
+	return calls
+}
+
+func TestProduce(t *testing.T) {
+	plain := [3]string{"A", "B", "C"}
+	sign := [3]string{"HAPPY", "HOLIDAY", "!"}
+	cfg := config{Lat: 1, Lon: 1}
+	now := at(9, 0)
+
+	t.Run("passes lines through", func(t *testing.T) {
+		withHolidays(t, sign, true, nil)
+		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, nil, now)
+		if err != nil || overridden || lines != plain {
+			t.Errorf("got %v %v %v", lines, overridden, err)
+		}
+	})
+	t.Run("skips trivial with flag", func(t *testing.T) {
+		withHolidays(t, sign, true, nil)
+		_, _, err := produce(fakeCommand(display{lines: plain, trivial: true}, nil), cfg, []string{"--skip-trivial"}, now)
+		if !errors.Is(err, errSkipped) {
+			t.Errorf("err = %v, want errSkipped", err)
+		}
+	})
+	t.Run("holiday overrides", func(t *testing.T) {
+		calls := withHolidays(t, sign, false, nil)
+		for range 2 {
+			lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, nil, now)
+			if err != nil || !overridden || lines != sign {
+				t.Errorf("got %v %v %v", lines, overridden, err)
+			}
+		}
+		if *calls != 1 {
+			t.Errorf("holiday fetched %d times, want 1 (cached)", *calls)
+		}
+	})
+	t.Run("holiday lookup error ignored", func(t *testing.T) {
+		withHolidays(t, sign, false, errors.New("offline"))
+		lines, overridden, err := produce(fakeCommand(display{lines: plain}, nil), cfg, nil, now)
+		if err != nil || overridden || lines != plain {
+			t.Errorf("got %v %v %v", lines, overridden, err)
+		}
+	})
+	t.Run("command error wrapped", func(t *testing.T) {
+		withHolidays(t, sign, true, nil)
+		boom := errors.New("boom")
+		if _, _, err := produce(fakeCommand(display{}, boom), cfg, nil, now); !errors.Is(err, boom) {
+			t.Errorf("err = %v, want boom", err)
+		}
+	})
+	t.Run("missing requirement", func(t *testing.T) {
+		cmd, _ := lookupCommand("weather")
+		if _, _, err := produce(cmd, config{}, nil, now); err == nil {
+			t.Error("expected error without location")
+		}
+	})
+}
+
+func TestPositionalArgs(t *testing.T) {
+	got := positionalArgs([]string{"--skip-trivial", "hearts", "-v"})
+	if !slices.Equal(got, []string{"hearts"}) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestMovieMode(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("VESTABOARD_CONFIG", filepath.Join(dir, "config.yaml"))
+	now := at(20, 0)
+	var out bytes.Buffer
+
+	if _, active := movieModeUntil(now); active {
+		t.Fatal("active before enabling")
+	}
+	if err := runMovie(&out, []string{"90m"}, now); err != nil {
+		t.Fatal(err)
+	}
+	until, active := movieModeUntil(now)
+	if !active || !until.Equal(now.Add(90*time.Minute)) {
+		t.Fatalf("until=%v active=%v", until, active)
+	}
+	if _, active := movieModeUntil(now.Add(2 * time.Hour)); active {
+		t.Error("still active after deadline")
+	}
+	if err := runMovie(&out, []string{"off"}, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(movieModePath()); !os.IsNotExist(err) {
+		t.Errorf("state file not removed: %v", err)
+	}
+	if err := runMovie(&out, []string{"-5m"}, now); !errors.Is(err, errMovieUsage) {
+		t.Errorf("err = %v, want usage", err)
+	}
+}
+
+func TestLoadConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := "token: abc\nlat: 40.7\nlon: -74\nschedule:\n  - command: clock\n    hour: 9\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := loadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Token != "abc" || cfg.Lat != 40.7 || len(cfg.Schedule) != 1 {
+		t.Errorf("cfg = %+v", cfg)
+	}
+	if _, err := loadConfig(filepath.Join(t.TempDir(), "missing.yaml")); err == nil {
+		t.Error("expected error for missing file")
+	}
+}
+
+func TestRunUsageErrors(t *testing.T) {
+	t.Setenv("VESTABOARD_CONFIG", filepath.Join(t.TempDir(), "missing.yaml"))
+	var out bytes.Buffer
+	if err := run(nil, &out, &out); err == nil || !strings.Contains(err.Error(), "usage") {
+		t.Errorf("no args: %v", err)
+	}
+	if err := run([]string{"completion", "zsh"}, &out, &out); err != nil {
+		t.Errorf("completion: %v", err)
+	}
+	if err := run([]string{"weather"}, &out, &out); err == nil {
+		t.Error("expected missing-config error")
+	}
+}
+
+func TestStatusWithoutConfigSkipsNetworkCommands(t *testing.T) {
+	var out bytes.Buffer
+	runStatus(&out, config{}, at(9, 0))
+	for _, cmd := range boardCommands {
+		if !strings.Contains(out.String(), cmd.name) {
+			t.Errorf("status missing %q", cmd.name)
+		}
+	}
+	if !strings.Contains(out.String(), "weather      skipped (lat and lon required)") {
+		t.Errorf("weather not skipped:\n%s", out.String())
+	}
+}
