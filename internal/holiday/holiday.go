@@ -1,7 +1,8 @@
+// Package holiday finds public holidays and observances for a location and
+// renders them as decorated board signs.
 package holiday
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -12,11 +13,15 @@ import (
 	"github.com/nicoleyson/vestaboard-note/internal/layout"
 )
 
-const (
+// Endpoints are variables so tests can point them at a local server.
+var (
 	nominatimURL = "https://nominatim.openstreetmap.org/reverse"
 	nagerURL     = "https://date.nager.at/api/v3/PublicHolidays"
-	userAgent    = "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard-note)"
 )
+
+const userAgent = "vestaboard-note/1.0 (https://github.com/nicoleyson/vestaboard-note)"
+
+var httpClient = &http.Client{Timeout: 10 * time.Second}
 
 type nominatimResponse struct {
 	Address struct {
@@ -29,27 +34,30 @@ type nagerHoliday struct {
 	Name string `json:"localName"`
 }
 
+// Observance is a user-defined day to celebrate. Date is "MM-DD" for a
+// yearly observance or "YYYY-MM-DD" for a single occurrence.
 type Observance struct {
 	Name string `yaml:"name"`
 	Date string `yaml:"date"`
 }
 
+// Options customizes holiday lookup.
 type Options struct {
+	// Observances are extra days that count as holidays.
 	Observances []Observance
-	Exclude     []string
+	// Exclude drops holidays whose names contain any of these strings
+	// (case-insensitive).
+	Exclude []string
 }
 
-func getJSON(url string, target interface{}) error {
-	client := &http.Client{Timeout: 10 * time.Second}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func getJSON(url string, target any) error {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err
 	}
@@ -109,7 +117,7 @@ func observanceToday(now time.Time, country string) string {
 		return "Mother's Day"
 	case now.Month() == time.June && nthWeekdayOfMonth(now, time.Sunday) == 3:
 		return "Father's Day"
-	case now.Month() == time.November && now.Weekday() == time.Thursday && (now.Day()-1)/7+1 == 4:
+	case now.Month() == time.November && nthWeekdayOfMonth(now, time.Thursday) == 4:
 		return "Thanksgiving"
 	}
 	return ""
@@ -120,7 +128,7 @@ func customObservanceToday(now time.Time, observances []Observance) string {
 		if strings.TrimSpace(observance.Name) == "" {
 			continue
 		}
-		if observance.Date == now.Format("01-02") || observance.Date == now.Format("2006-01-02") {
+		if observance.Date == now.Format("01-02") || observance.Date == now.Format(time.DateOnly) {
 			return strings.TrimSpace(observance.Name)
 		}
 	}
@@ -156,13 +164,13 @@ func nthWeekdayOfMonth(date time.Time, weekday time.Weekday) int {
 }
 
 func findNext(holidays []nagerHoliday, after string) (name string, days int) {
-	afterTime, err := time.Parse("2006-01-02", after)
+	afterTime, err := time.Parse(time.DateOnly, after)
 	if err != nil {
 		return "", 0
 	}
 	for _, h := range holidays {
 		if h.Date > after {
-			d, err := time.Parse("2006-01-02", h.Date)
+			d, err := time.Parse(time.DateOnly, h.Date)
 			if err != nil {
 				continue
 			}
@@ -311,25 +319,32 @@ func holidaySign(name string) [3]string {
 	return [3]string{decoration, row2, row3}
 }
 
+// TodaysName returns today's public holiday name in upper case, or "" if
+// there is none or the lookup fails.
 func TodaysName(lat, lon float64) string {
+	return todaysName(time.Now(), lat, lon)
+}
+
+func todaysName(now time.Time, lat, lon float64) string {
 	code, err := countryCode(lat, lon)
 	if err != nil {
 		return ""
 	}
-	holidays, err := fetchHolidays(code, time.Now().Year())
+	holidays, err := fetchHolidays(code, now.Year())
 	if err != nil {
 		return ""
 	}
-	return strings.ToUpper(findToday(holidays, time.Now().Format("2006-01-02")))
+	return strings.ToUpper(findToday(holidays, now.Format(time.DateOnly)))
 }
 
-func Fetch(lat, lon float64) ([3]string, bool, error) {
-	return FetchWithOptions(lat, lon, Options{})
-}
-
+// FetchWithOptions returns a holiday sign for today, or a countdown to the
+// next holiday. The bool is true (trivial) when today is not a holiday.
 func FetchWithOptions(lat, lon float64, options Options) ([3]string, bool, error) {
-	now := time.Now()
-	today := now.Format("2006-01-02")
+	return fetchAt(time.Now(), lat, lon, options)
+}
+
+func fetchAt(now time.Time, lat, lon float64, options Options) ([3]string, bool, error) {
+	today := now.Format(time.DateOnly)
 	if name := customObservanceToday(now, options.Observances); name != "" && !isExcluded(name, options.Exclude) {
 		return holidaySign(name), false, nil
 	}
