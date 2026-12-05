@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var baseURL = "https://cloud.vestaboard.com"
@@ -105,9 +107,9 @@ func encodeLines(lines [rows]string) [rows][cols]int {
 					}
 				}
 			}
-			ru := []rune(s)[0]
+			ru, size := utf8.DecodeRuneInString(s)
 			codes = append(codes, charCode(ru))
-			s = s[len(string(ru)):]
+			s = s[size:]
 		}
 		for c := 0; c < cols && c < len(codes); c++ {
 			grid[r][c] = codes[c]
@@ -143,9 +145,8 @@ func (c *Client) SendLines(lines [rows]string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var buf bytes.Buffer
-		buf.ReadFrom(resp.Body)
-		return fmt.Errorf("api %d: %s", resp.StatusCode, buf.String())
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		return fmt.Errorf("api %d: %s", resp.StatusCode, bytes.TrimSpace(msg))
 	}
 	c.lastSent = time.Now()
 	return nil
