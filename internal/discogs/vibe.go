@@ -93,40 +93,30 @@ func titleMatchesSlot(title string, slot timeSlot) bool {
 	return false
 }
 
+var seasonNames = [...]string{spring: "SPRING", summer: "SUMMER", fall: "FALL", winter: "WINTER"}
+
+// conditionWords describe the sky in a label; clear skies use the season.
+var conditionWords = map[string]string{
+	"cloudy": "CLOUDY",
+	"rain":   "RAINY",
+	"snow":   "SNOWY",
+	"fog":    "FOGGY",
+}
+
+// vibeLabel names the pick, such as "RAINY EVENING" or "WINTER MORNING".
+// Storms override everything and nights ignore the weather.
 func vibeLabel(wmoCode int, s season, slot timeSlot) string {
 	cond := conditionBucket(wmoCode)
 	slotName := timeSlotNames[slot]
-	switch cond {
-	case "clear":
-		seasonName := [4]string{"SPRING", "SUMMER", "FALL", "WINTER"}[s]
-		if slot == lateNight || slot == night {
-			return slotName + " SPIN"
-		}
-		return seasonName + " " + slotName
-	case "rain":
-		if slot == lateNight || slot == night {
-			return slotName + " SPIN"
-		}
-		return "RAINY " + slotName
-	case "snow":
-		if slot == lateNight || slot == night {
-			return slotName + " SPIN"
-		}
-		return "SNOWY " + slotName
-	case "fog":
-		if slot == lateNight || slot == night {
-			return slotName + " SPIN"
-		}
-		return "FOGGY " + slotName
-	case "storm":
+	switch {
+	case cond == "storm":
 		return "STORM PICK"
-	case "cloudy":
-		if slot == lateNight || slot == night {
-			return slotName + " SPIN"
-		}
-		return "CLOUDY " + slotName
-	default:
+	case slot == night || slot == lateNight:
 		return slotName + " SPIN"
+	case cond == "clear":
+		return seasonNames[s] + " " + slotName
+	default:
+		return conditionWords[cond] + " " + slotName
 	}
 }
 
@@ -154,8 +144,6 @@ func conditionBucket(wmoCode int) string {
 		return "rain"
 	case wmoCode <= 86:
 		return "snow"
-	case wmoCode <= 94:
-		return "storm"
 	default:
 		return "storm"
 	}

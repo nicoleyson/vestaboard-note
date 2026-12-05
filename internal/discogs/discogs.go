@@ -79,15 +79,10 @@ func cleanArtistName(name string) string {
 	return name
 }
 
-func matchesAny(styles []string, have []string) bool {
-	for _, want := range styles {
-		for _, h := range have {
-			if strings.EqualFold(want, h) {
-				return true
-			}
-		}
-	}
-	return false
+func matchesAny(styles, have []string) bool {
+	return slices.ContainsFunc(styles, func(want string) bool {
+		return slices.ContainsFunc(have, func(h string) bool { return strings.EqualFold(want, h) })
+	})
 }
 
 func scoreRecord(r record, weatherStyles, timeStyles []string, slot timeSlot) int {
@@ -122,10 +117,8 @@ func weightedPick(records []record, scores []int) record {
 // Fetch picks a record from username's collection that suits the current
 // weather at lat/lon and the time of day.
 func Fetch(ctx context.Context, now time.Time, username, token string, lat, lon float64) ([3]string, error) {
-	wmoCode, err := fetchWMO(ctx, lat, lon)
-	if err != nil {
-		wmoCode = 0
-	}
+	// Without the weather the pick falls back to clear-sky styles.
+	wmoCode, _ := fetchWMO(ctx, lat, lon)
 
 	s := seasonFor(now)
 	slot := timeSlotFor(now)

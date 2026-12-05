@@ -17,28 +17,10 @@ func tileCount(s string) int {
 	return len([]rune(rest))
 }
 
+// formatWithProgress renders season s of 2026 at the given fraction through it.
 func formatWithProgress(s Season, progress float64) [3]string {
-	var start, end time.Time
-	switch s {
-	case Spring:
-		start = time.Date(2026, 3, 20, 0, 0, 0, 0, time.UTC)
-		end = time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)
-	case Summer:
-		start = time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)
-		end = time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
-	case Fall:
-		start = time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
-		end = time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
-	default:
-		start = time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
-		end = time.Date(2027, 3, 20, 0, 0, 0, 0, time.UTC)
-	}
-	if progress >= 0.99 {
-		return Format(end.Add(-1 * time.Hour))
-	}
-	total := end.Sub(start)
-	ts := start.Add(time.Duration(float64(total) * progress))
-	return Format(ts)
+	_, from, to := bounds(start(2026, s).Add(time.Hour))
+	return Format(from.Add(time.Duration(float64(to.Sub(from)) * progress)))
 }
 
 func TestCurrentSpring(t *testing.T) {
@@ -163,13 +145,7 @@ func TestFormat_row2_centeredAndContainsProgress(t *testing.T) {
 	}
 	for _, d := range dates {
 		s, progress := Current(d)
-		if progress >= 0.988 {
-			continue
-		}
-		pct := int(math.Round(progress * 100))
-		if pct > 99 {
-			pct = 99
-		}
+		pct := min(int(math.Round(progress*100)), 99)
 		lines := Format(d)
 		row2 := lines[1]
 
@@ -189,5 +165,26 @@ func TestFormat_row2_centeredAndContainsProgress(t *testing.T) {
 		if leftPad < rightPad-1 {
 			t.Errorf("%s row2 not centered: leftPad=%d rightPad=%d %q", d.Format("Jan 2"), leftPad, rightPad, row2)
 		}
+	}
+}
+
+func TestFormatLastDayBoundary(t *testing.T) {
+	_, _, end := bounds(time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC))
+	if got := Format(end.Add(-23 * time.Hour)); !strings.Contains(got[1], "LAST DAY") {
+		t.Errorf("23h before the equinox: row 2 = %q, want LAST DAY", got[1])
+	}
+	if got := Format(end.Add(-25 * time.Hour)); strings.Contains(got[1], "LAST DAY") {
+		t.Errorf("25h before the equinox: row 2 = %q, want progress", got[1])
+	}
+	if s, _ := Current(end); s != Fall {
+		t.Errorf("Current(equinox) = %d, want Fall", s)
+	}
+}
+
+func TestBoundsWrapYear(t *testing.T) {
+	jan := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+	s, from, to := bounds(jan)
+	if s != Winter || from.Year() != 2026 || from.Month() != time.December || to.Month() != time.March {
+		t.Errorf("bounds(%v) = %d %v %v, want Winter from Dec 2026 to Mar 2027", jan, s, from, to)
 	}
 }

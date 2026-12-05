@@ -14,8 +14,6 @@ const (
 	rows = layout.Rows
 )
 
-const ()
-
 // sunRow maps 0–1 daylight progress to a board row (0=top, 2=bottom).
 // The sun sits at the bottom near dawn/dusk, rises to mid-sky through the
 // morning, and reaches the top row only around solar noon.
@@ -60,53 +58,34 @@ func rowColor(r, sr int, progress float64) int {
 }
 
 func renderDay(progress float64) [3]string {
-	sr := sunRow(progress)
-
-	var g layout.Codes
-	for r := 0; r < rows; r++ {
-		c := rowColor(r, sr, progress)
-		for col := 0; col < cols; col++ {
-			g[r][col] = c
-		}
-	}
-
-	g[sr][7] = layout.Yellow
-	g[sr][6] = layout.Orange
-	g[sr][8] = layout.Orange
-
-	return g.Lines()
+	return render(progress, rowColor, layout.Yellow, layout.Orange)
 }
 
 // nightRowColor maps row index, moon row, and night progress to a sky color.
 // The moon row always gets violet so the white disc reads clearly against it.
 func nightRowColor(r, mr int, progress float64) int {
-	if r == mr {
-		return layout.Violet
-	}
-	if r < mr {
-		if progress < 0.20 || progress > 0.80 {
-			return layout.Violet
-		}
+	if r < mr && progress >= 0.20 && progress <= 0.80 {
 		return layout.Black
 	}
 	return layout.Violet
 }
 
 func renderNight(progress float64) [3]string {
-	mr := sunRow(progress)
+	return render(progress, nightRowColor, layout.White, layout.Violet)
+}
 
+// render fills each row with its sky color, then draws a disc three tiles
+// wide (halo, disc, halo) in the middle of the row given by sunRow.
+func render(progress float64, sky func(r, discRow int, progress float64) int, disc, halo int) [3]string {
+	dr := sunRow(progress)
 	var g layout.Codes
-	for r := 0; r < rows; r++ {
-		c := nightRowColor(r, mr, progress)
-		for col := 0; col < cols; col++ {
-			g[r][col] = c
+	for r := range rows {
+		for c := range cols {
+			g[r][c] = sky(r, dr, progress)
 		}
 	}
-
-	g[mr][7] = layout.White
-	g[mr][6] = layout.Violet
-	g[mr][8] = layout.Violet
-
+	mid := cols / 2
+	g[dr][mid-1], g[dr][mid], g[dr][mid+1] = halo, disc, halo
 	return g.Lines()
 }
 

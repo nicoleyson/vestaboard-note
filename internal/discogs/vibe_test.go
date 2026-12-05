@@ -144,3 +144,27 @@ func TestTitleMatchesSlot(t *testing.T) {
 		t.Error("titleMatchesSlot: 'Blue Train' should not match morning slot")
 	}
 }
+
+func TestVibeLabelBranches(t *testing.T) {
+	tests := []struct {
+		wmo  int
+		s    season
+		slot timeSlot
+		want string
+	}{
+		{0, winter, morning, "WINTER MORNING"},
+		{61, fall, evening, "RAINY EVENING"},
+		{3, spring, afternoon, "CLOUDY MIDDAY"},
+		{45, summer, earlyMorning, "FOGGY " + timeSlotNames[earlyMorning]},
+		{73, winter, afternoon, "SNOWY MIDDAY"},
+		{61, fall, night, "NIGHT SPIN"},
+		{0, summer, lateNight, "LATE NIGHT SPIN"},
+		{95, summer, night, "STORM PICK"},
+		{99, winter, morning, "STORM PICK"},
+	}
+	for _, tt := range tests {
+		if got := vibeLabel(tt.wmo, tt.s, tt.slot); got != tt.want {
+			t.Errorf("vibeLabel(%d, %d, %d) = %q, want %q", tt.wmo, tt.s, tt.slot, got, tt.want)
+		}
+	}
+}
